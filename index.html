@@ -173,8 +173,6 @@ input.big{font-size:24px;font-weight:700;padding:14px}
     <!-- HOME -->
     <section id="tab-home">
       <div class="stats" id="stats"></div>
-      <h2>My current status</h2>
-      <div class="card" id="myStatus"></div>
       <h2>People</h2>
       <div class="cards" id="people"></div>
       <h2>Businesses</h2>
@@ -223,7 +221,7 @@ input.big{font-size:24px;font-weight:700;padding:14px}
         </div></details>
       </div>
       <button class="btn danger" style="margin-top:16px" data-act="logout">Log out</button>
-      <p class="mut small" style="text-align:center;margin-top:14px">Page version V8.7 · keep-as-savings checkbox</p>
+      <p class="mut small" style="text-align:center;margin-top:14px">Page version V8.8 · my card in People</p>
     </section>
   </main>
 
@@ -368,6 +366,33 @@ function st(n) { return DATA.stakeholders.filter(function (x) { return x.name ==
 function bz(n) { return DATA.businesses.filter(function (x) { return x.name === n; })[0]; }
 function bizNames() { return DATA.businesses.map(function (b) { return b.name; }); }
 
+// One template for every stakeholder card, including mine. The self card
+// keeps its two extra rows (profit made so far, liquid in my hand) inside
+// the detail; everything else is identical.
+function personCard(s) {
+  var idx = DATA.stakeholders.indexOf(s), open = !!openPeople[s.name];
+  var extra = '';
+  if (s.isSelf) {
+    extra = '<div class="rowline"><span>Profit made so far</span><b>' + tk(DATA.totals.selfProfitMade) + '</b></div>' +
+      '<div class="rowline"><span>Liquid in my hand</span><b>' + tk(DATA.totals.liquidInHand) + '</b></div>' +
+      '<div class="mut small">In hand: mine ' + tk(DATA.totals.selfLiquid) + ' · others ' + tk(DATA.totals.othersLiquid) + '. Of the profit made, ' + tk(DATA.totals.myProfit) + ' is liquid and ' + tk(DATA.totals.selfProfitReinvested) + ' is re-invested.</div>' +
+      (s.futureProfit > 0 ? '<div class="mut small">Fixed terms still running: profit of ' + tk(s.futureProfit) + ' expected.</div>' : '');
+  }
+  return '<div class="card person"><button class="head" data-act="person" data-arg="' + idx + '" aria-expanded="' + open + '">' +
+    '<span class="avatar">' + esc((s.name || '?').charAt(0).toUpperCase()) + '</span>' +
+    '<span class="grow"><b>' + esc(s.name) + '</b> <span class="mut small">' + esc(s.relation) + '</span><br><span class="mut small">Invested ' + tk(s.investedLeft) + ' · Liquid ' + tk(s.liquid) + '</span></span>' +
+    '<span class="owe">' + tk(s.total) + '<small>' + (s.isSelf ? 'total' : 'owed') + '</small></span></button>' +
+    '<div class="pdetail' + (open ? '' : ' hidden') + '">' +
+    '<div class="rowline"><span>Invested (still held)</span><b>' + tk(s.investedLeft) + '</b></div>' +
+    '<div class="rowline"><span>Liquid (savings + profit − paid out)</span><b>' + tk(s.liquid) + '</b></div>' +
+    '<div class="mut small">Savings ' + tk(s.savings) + ' · Profit share ' + tk(s.profit) + ' · Paid out ' + tk(s.payouts) + '</div>' +
+    extra +
+    '<div class="actions">' +
+    '<button class="btn sm" data-act="formFor" data-arg="pay:' + idx + '">Pay</button>' +
+    '<button class="btn sm ghost" data-act="formFor" data-arg="withdraw:' + idx + '">Return investment</button>' +
+    '<button class="btn sm ghost" data-act="formFor" data-arg="money:' + idx + '">Add money</button>' +
+    '</div></div></div>';
+}
 function renderHome() {
   var d = DATA, o = others();
   $('stats').innerHTML =
@@ -376,45 +401,12 @@ function renderHome() {
     '<div class="stat"><span>Profit received</span><b>' + tk(d.totals.profit) + '</b></div>' +
     '<div class="stat"><span>My profit share</span><b>' + tk(d.totals.myProfit) + '</b></div>';
 
-  // The same person card the other stakeholders get: avatar, name and
-  // relation, Invested · Liquid summary, total on the right, expandable
-  // detail with the same rows — plus my two extra rows (profit made,
-  // liquid in hand). Open by default so the numbers are visible, and it
-  // collapses like the others when tapped.
-  var me = d.stakeholders.filter(function (x) { return x.isSelf; })[0] || d.stakeholders[0];
-  var meIdx = DATA.stakeholders.indexOf(me);
-  var meOpen = openPeople[me.name] !== false;
-  $('myStatus').innerHTML =
-    '<div class="card person"><button class="head" data-act="person" data-arg="' + meIdx + '" aria-expanded="' + meOpen + '">' +
-    '<span class="avatar">' + esc((me.name || '?').charAt(0).toUpperCase()) + '</span>' +
-    '<span class="grow"><b>' + esc(me.name) + '</b> <span class="mut small">' + esc(me.relation) + '</span><br><span class="mut small">Invested ' + tk(me.investedLeft) + ' · Liquid ' + tk(me.liquid) + '</span></span>' +
-    '<span class="owe">' + tk(me.total) + '<small>total</small></span></button>' +
-    '<div class="pdetail' + (meOpen ? '' : ' hidden') + '">' +
-    '<div class="rowline"><span>Invested (still held)</span><b>' + tk(me.investedLeft) + '</b></div>' +
-    '<div class="rowline"><span>Liquid (savings + profit − paid out)</span><b>' + tk(me.liquid) + '</b></div>' +
-    '<div class="mut small">Savings ' + tk(me.savings) + ' · Profit share ' + tk(me.profit) + ' · Paid out ' + tk(me.payouts) + '</div>' +
-    '<div class="rowline"><span>Profit made so far</span><b>' + tk(d.totals.selfProfitMade) + '</b></div>' +
-    '<div class="rowline"><span>Liquid in my hand</span><b>' + tk(d.totals.liquidInHand) + '</b></div>' +
-    '<div class="mut small">In hand: mine ' + tk(d.totals.selfLiquid) + ' · others ' + tk(d.totals.othersLiquid) + '. Of the profit made, ' + tk(d.totals.myProfit) + ' is liquid and ' + tk(d.totals.selfProfitReinvested) + ' is re-invested.</div>' +
-    (me.futureProfit > 0 ? '<div class="mut small">Fixed terms still running: profit of ' + tk(me.futureProfit) + ' expected.</div>' : '') +
-    '</div></div>';
-
-  $('people').innerHTML = o.map(function (s) {
-    var idx = DATA.stakeholders.indexOf(s), open = !!openPeople[s.name];
-    return '<div class="card person"><button class="head" data-act="person" data-arg="' + idx + '" aria-expanded="' + open + '">' +
-      '<span class="avatar">' + esc((s.name || '?').charAt(0).toUpperCase()) + '</span>' +
-      '<span class="grow"><b>' + esc(s.name) + '</b> <span class="mut small">' + esc(s.relation) + '</span><br><span class="mut small">Invested ' + tk(s.investedLeft) + ' · Liquid ' + tk(s.liquid) + '</span></span>' +
-      '<span class="owe">' + tk(s.total) + '<small>owed</small></span></button>' +
-      '<div class="pdetail' + (open ? '' : ' hidden') + '">' +
-      '<div class="rowline"><span>Invested (still held)</span><b>' + tk(s.investedLeft) + '</b></div>' +
-      '<div class="rowline"><span>Liquid (savings + profit − paid out)</span><b>' + tk(s.liquid) + '</b></div>' +
-      '<div class="mut small">Savings ' + tk(s.savings) + ' · Profit share ' + tk(s.profit) + ' · Paid out ' + tk(s.payouts) + '</div>' +
-      '<div class="actions">' +
-      '<button class="btn sm" data-act="formFor" data-arg="pay:' + idx + '">Pay</button>' +
-      '<button class="btn sm ghost" data-act="formFor" data-arg="withdraw:' + idx + '">Return investment</button>' +
-      '<button class="btn sm ghost" data-act="formFor" data-arg="money:' + idx + '">Add money</button>' +
-      '</div></div></div>';
-  }).join('') || '<p class="mut">No other people yet. Add one in More.</p>';
+  // My card lives in the People list, first, rendered by the same template
+  // as everyone else's — same size, same features. The only extra is my
+  // two status rows (profit made, liquid in hand) inside the detail.
+  var me = d.stakeholders.filter(function (x) { return x.isSelf; })[0];
+  var list = me ? [me].concat(o) : o;
+  $('people').innerHTML = list.map(personCard).join('') || '<p class="mut">No people yet. Add one in More.</p>';
 
   $('biz').innerHTML = d.businesses.map(function (b) {
     return '<div class="card"><div class="between"><b>' + esc(b.name) + '</b><span class="badge">' + b.pct.toFixed(1) + '% profit</span></div>' +
