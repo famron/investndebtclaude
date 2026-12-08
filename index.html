@@ -51,6 +51,10 @@ h2:first-child{margin-top:4px}
 .owe{text-align:right;font-weight:800;color:var(--red);font-size:17px}
 .owe small{display:block;font-size:11px;font-weight:600;color:var(--mut)}
 .pdetail{margin-top:10px;border-top:1px solid #edf3f1;padding-top:8px}
+.stmt{margin-top:10px;border-top:1px solid #edf3f1;padding-top:4px}
+.srow{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid #f0f5f3}
+.srow:first-child{border-top:0}
+.samt{text-align:right;white-space:nowrap}
 .rowline{display:flex;justify-content:space-between;gap:10px;padding:6px 0;font-size:14px}
 .actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 .badge{display:inline-block;font-size:11px;padding:3px 10px;border-radius:99px;background:#ccfbf1;color:var(--teal2);font-weight:700}
@@ -221,7 +225,7 @@ input.big{font-size:24px;font-weight:700;padding:14px}
         </div></details>
       </div>
       <button class="btn danger" style="margin-top:16px" data-act="logout">Log out</button>
-      <p class="mut small" style="text-align:center;margin-top:14px">Page version V8.9 · debt card one line</p>
+      <p class="mut small" style="text-align:center;margin-top:14px">Page version V9.0 · per-person statement</p>
     </section>
   </main>
 
@@ -269,7 +273,7 @@ var store = {
   del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
 };
 var token = store.get('dit_token') || '';
-var DATA = null, F = null, busy = false, filt = 'all', openPeople = {}, TAB = 'home';
+var DATA = null, F = null, busy = false, filt = 'all', openPeople = {}, openStmt = {}, TAB = 'home';
 
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -280,6 +284,7 @@ function tk(n) { return '৳' + Number(n || 0).toLocaleString('en-IN', { maximum
 function num(v) { var n = parseFloat(String(v).replace(/,/g, '')); return isNaN(n) ? 0 : n; }
 function r2(n) { return Math.round(n * 100) / 100; }
 function fmtMonth(v) { var m = String(v || '').match(/^(\d{4})-(\d{2})$/); if (!m) return v || '—'; var mo = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']; return mo[Number(m[2]) - 1] + ' ' + m[1]; }
+function fmtDate(v) { var m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) return v || '—'; var mo = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']; return Number(m[3]) + ' ' + mo[Number(m[2]) - 1] + ' ' + m[1]; }
 
 var ICON = {
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -366,6 +371,56 @@ function st(n) { return DATA.stakeholders.filter(function (x) { return x.name ==
 function bz(n) { return DATA.businesses.filter(function (x) { return x.name === n; })[0]; }
 function bizNames() { return DATA.businesses.map(function (b) { return b.name; }); }
 
+// Every transaction for one stakeholder, oldest first, with a running
+// balance of what is owed to them (the card's Total). Payments are the
+// proof ledger; profit shares are computed from the same month-by-month
+// split the dashboard uses. Transfers (re-invest, conversion, return to
+// savings) move money without changing the balance; deposits move money
+// into a pot, so the balance drops and the pot total is noted below.
+function statementHTML(s) {
+  var rows = [];
+  (DATA.payments || []).forEach(function (p) {
+    if (p.party !== s.name) return;
+    var eff = 0, desc = '';
+    if (p.direction === 'Received from stakeholder') {
+      eff = p.amount;
+      var ty = (p.extra && p.extra.type) || (String(p.note || '').indexOf('Savings deposit') === 0 ? 'Savings' : 'Invested');
+      desc = ty === 'Savings' ? 'Saved with me' : 'Invested in ' + (p.business || 'a business');
+    } else if (p.direction === 'Received from business') {
+      return; // the business's receipt, not the person's share (shares below)
+    } else if (p.direction === 'Profit re-invested') { eff = 0; desc = 'Profit re-invested in ' + (p.business || 'a business'); }
+    else if (p.direction === 'Savings converted to investment') { eff = 0; desc = 'Savings converted to investment in ' + (p.business || 'a business'); }
+    else if (p.direction.indexOf('Deposit to ') === 0) { eff = -p.amount; desc = 'Deposit to ' + p.direction.slice('Deposit to '.length) + ' pot'; }
+    else if (p.direction === 'Out to stakeholder') { eff = -p.amount; desc = 'Paid out'; }
+    else if (p.direction === 'Investment withdrawn') { eff = -p.amount; desc = 'Investment returned from ' + (p.business || 'a business'); }
+    else if (p.direction === 'Investment returned as savings') { eff = 0; desc = 'Investment returned as savings from ' + (p.business || 'a business'); }
+    else { desc = p.direction; }
+    rows.push({ date: p.date, desc: desc, amt: p.amount, eff: eff, kind: 'pay', note: p.note });
+  });
+  (DATA.profits || []).forEach(function (pr) {
+    var cutoff = pr.forMonth ? monthEnd(pr.forMonth) : pr.date;
+    var shares = splitFor(pr.business, pr.amount, pr.allocateTo, cutoff);
+    var sh = shares.filter(function (x) { return x.name === s.name; })[0];
+    if (!sh) return;
+    rows.push({ date: pr.date, desc: 'Profit share — ' + pr.business + (pr.forMonth ? ' (' + fmtMonth(pr.forMonth) + ')' : ''), amt: sh.amt, eff: sh.amt, kind: 'share', note: '' });
+  });
+  rows.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.kind === 'share' ? -1 : 1); });
+  if (!rows.length) return '<p class="mut small">No transactions yet.</p>';
+  var bal = 0;
+  var html = rows.map(function (r) {
+    bal += r.eff;
+    var sign = r.eff > 0.004 ? '+' : (r.eff < -0.004 ? '−' : '');
+    var note = r.note ? String(r.note).replace(/\s*—\s*$/, '') : '';
+    return '<div class="srow"><div><div>' + esc(r.desc) + '</div>' +
+      '<div class="mut small">' + esc(fmtDate(r.date)) + (note ? ' · ' + esc(note) : '') + '</div></div>' +
+      '<div class="samt"><b>' + sign + tk(r.amt) + '</b><div class="mut small">Bal ' + tk(bal) + '</div></div></div>';
+  }).join('');
+  var potTotal = (DATA.deposits || []).filter(function (dp) { return dp.stakeholder === s.name; })
+    .reduce(function (a, dp) { return a + (dp.amount || 0); }, 0);
+  if (potTotal > 0.004) html += '<div class="mut small">Held in deposit pots: ' + tk(potTotal) + ' (not in the balance above).</div>';
+  return html;
+}
+
 // One template for every stakeholder card, including mine. The self card
 // keeps its two extra rows (profit made so far, liquid in my hand) inside
 // the detail; everything else is identical.
@@ -391,7 +446,10 @@ function personCard(s) {
     '<button class="btn sm" data-act="formFor" data-arg="pay:' + idx + '">Pay</button>' +
     '<button class="btn sm ghost" data-act="formFor" data-arg="withdraw:' + idx + '">Return investment</button>' +
     '<button class="btn sm ghost" data-act="formFor" data-arg="money:' + idx + '">Add money</button>' +
-    '</div></div></div>';
+    '<button class="btn sm ghost" data-act="statement" data-arg="' + idx + '">' + (openStmt[s.name] ? 'Hide statement' : 'Statement') + '</button>' +
+    '</div>' +
+    '<div class="stmt' + (openStmt[s.name] ? '' : ' hidden') + '">' + (openStmt[s.name] ? statementHTML(s) : '') + '</div>' +
+    '</div></div>';
 }
 function renderHome() {
   var d = DATA, o = others();
@@ -956,6 +1014,13 @@ var ACT = {
     openPeople[s.name] = !openPeople[s.name];
     var d = el.parentNode.querySelector('.pdetail'); d.classList.toggle('hidden', !openPeople[s.name]);
     el.setAttribute('aria-expanded', String(!!openPeople[s.name]));
+  },
+  statement: function (el, i) {
+    var s = DATA.stakeholders[Number(i)]; if (!s) return;
+    openStmt[s.name] = !openStmt[s.name];
+    var box = el.parentNode.parentNode.querySelector('.stmt');
+    if (openStmt[s.name]) { box.innerHTML = statementHTML(s); box.classList.remove('hidden'); el.textContent = 'Hide statement'; }
+    else { box.classList.add('hidden'); el.textContent = 'Statement'; }
   },
   filter: function (el, f) {
     filt = f;
