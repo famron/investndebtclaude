@@ -252,9 +252,11 @@ input.big{font-size:24px;font-weight:700;padding:14px}
 // The Apps Script web app URL — the JSON API this page talks to.
 // Paste the deployed web app URL here: it looks like https://script.google.com/macros/s/AKfy.../exec
 var WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbyybO2r7cG0z7L1xAAw0XCBw7neRl6KI3bRTHIQ_GuTH_4ErX2y-PwLQ86CgnT7I2Q/exec';
-// 'POST' keeps passwords/tokens out of the URL (needs Code.gs V7 deployed).
-// Set to 'GET' to go back to the old URL style if POST ever misbehaves.
-var TRANSPORT = 'POST';
+// 'GET' is used because POST does not survive the /exec redirect — Google
+// answers a POST with "Error 411 (Length Required)", so every call fails.
+// GET ?fn=...&args=... is the pattern V6 used and it works. (doPost stays
+// in Code.gs for compatibility, but this page does not use it.)
+var TRANSPORT = 'GET';
 
 /* ---------- helpers ---------- */
 var store = {
