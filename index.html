@@ -58,6 +58,9 @@ h2:first-child{margin-top:4px}
 .rowline{display:flex;justify-content:space-between;gap:10px;padding:6px 0;font-size:14px}
 .actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 .badge{display:inline-block;font-size:11px;padding:3px 10px;border-radius:99px;background:#ccfbf1;color:var(--teal2);font-weight:700}
+/* business performance chart */
+.chart{width:100%;height:auto;display:block;margin:6px 0 2px}
+.chart circle[data-act]{cursor:pointer}
 .badge.amber{background:#fef3c7;color:var(--amber)} .badge.green{background:#dcfce7;color:var(--green)}
 .between{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 
@@ -181,6 +184,8 @@ input.big{font-size:24px;font-weight:700;padding:14px}
       <div class="cards" id="people"></div>
       <h2>Businesses</h2>
       <div class="cards" id="biz"></div>
+      <div id="perfWrap" class="hidden"><h2>Business performance</h2><div class="cards" id="perf"></div>
+      <p class="mut small" style="margin:8px 4px 0">Return % = profit received that month ÷ money invested in the business at the end of that month. Months with no profit recorded are skipped. Tap a point on the chart to see that month.</p></div>
       <div id="potsWrap" class="hidden"><h2>Deposit pots</h2><div class="cards" id="pots"></div></div>
       <div id="fixedWrap" class="hidden"><h2>Fixed-term investments</h2><div class="cards" id="fixed"></div></div>
       <details class="acc" style="margin-top:18px"><summary>How profit is split</summary><div class="mut small">Profit for a month is split only among the people whose money was invested in that business during that month, in proportion to what each had invested then. Shares stay liquid (owed) until paid out or re-invested.</div></details>
@@ -225,7 +230,7 @@ input.big{font-size:24px;font-weight:700;padding:14px}
         </div></details>
       </div>
       <button class="btn danger" style="margin-top:16px" data-act="logout">Log out</button>
-      <p class="mut small" style="text-align:center;margin-top:14px">Page version V9.0 · per-person statement</p>
+      <p class="mut small" style="text-align:center;margin-top:14px">Page version V9.1 · business performance chart</p>
     </section>
   </main>
 
@@ -274,6 +279,7 @@ var store = {
 };
 var token = store.get('dit_token') || '';
 var DATA = null, F = null, busy = false, filt = 'all', openPeople = {}, openStmt = {}, TAB = 'home';
+var PERF = null, openPerf = {};
 
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -283,6 +289,7 @@ function prevMonth() { var d = new Date(); d.setDate(1); d.setMonth(d.getMonth()
 function tk(n) { return '৳' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 }); }
 function num(v) { var n = parseFloat(String(v).replace(/,/g, '')); return isNaN(n) ? 0 : n; }
 function r2(n) { return Math.round(n * 100) / 100; }
+function r1(n) { return Math.round(n * 10) / 10; }
 function fmtMonth(v) { var m = String(v || '').match(/^(\d{4})-(\d{2})$/); if (!m) return v || '—'; var mo = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']; return mo[Number(m[2]) - 1] + ' ' + m[1]; }
 function fmtDate(v) { var m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) return v || '—'; var mo = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']; return Number(m[3]) + ' ' + mo[Number(m[2]) - 1] + ' ' + m[1]; }
 
@@ -359,6 +366,9 @@ function applyData(d) {
   DATA = d; show('main'); $('banner').innerHTML = '';
   $('whoLine').textContent = d.me.email + ' · ' + d.me.role;
   renderHome(); renderActivity(); renderMore();
+  // Business performance comes from its own call; if the deployed Code.gs
+  // does not have it yet, the section simply stays hidden.
+  run('getBusinessReturns', [token], function (r) { PERF = r; renderPerf(); }, function () { $('perfWrap').classList.add('hidden'); });
 }
 function afterWrite(out, msg) {
   toast(msg);
@@ -489,6 +499,81 @@ function renderHome() {
       '<div class="rowline"><span>Term</span><b>' + f.termMonths + ' months</b></div>' +
       '<div class="rowline"><span>Matures on</span><b>' + esc(f.maturesOn || '—') + '</b></div>' +
       '<div class="rowline"><span>Expected profit</span><b>' + (f.fixedProfit ? tk(f.fixedProfit) : '—') + '</b></div></div>';
+  }).join('');
+}
+
+/* ---------- business performance chart ---------- */
+function fmtMonthShort(v) {
+  var m = String(v || '').match(/^(\d{4})-(\d{2})$/);
+  if (!m) return v || '';
+  var mo = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return mo[Number(m[2]) - 1] + ' ' + String(m[1]).slice(2);
+}
+function pct2(n) { return (Math.round(n * 100) / 100).toFixed(2) + '%'; }
+function pct1(n) { var s = (Math.round(n * 10) / 10).toFixed(1); return s.replace(/\.0$/, '') + '%'; }
+// Line + area chart of one business's monthly return %, in the style of a
+// phone dashboard chart: soft area fill, dots per month, the selected month
+// highlighted. Pure SVG string, so it renders anywhere the page does.
+function perfChartSVG(b, sel, bi) {
+  var ms = b.months || [];
+  if (!ms.length) return '';
+  var W = 340, H = 150, L = 36, R = 8, T = 12, B = 24;
+  var pw = W - L - R, ph = H - T - B;
+  var max = 0; ms.forEach(function (m) { if (m.pct > max) max = m.pct; });
+  var yMax = max <= 0 ? 1 : max <= 2.5 ? 2.5 : max <= 5 ? 5 : max <= 10 ? 10 : max <= 25 ? 25 : Math.ceil(max / 25) * 25;
+  var x = function (i) { return L + (ms.length === 1 ? pw / 2 : pw * i / (ms.length - 1)); };
+  var y = function (p) { return T + ph * (1 - p / yMax); };
+  var pts = ms.map(function (m, i) { return { x: r1(x(i)), y: r1(y(m.pct)) }; });
+  var line = pts.map(function (p, i) { return (i ? 'L' : 'M') + p.x + ',' + p.y; }).join(' ');
+  var area = line + ' L' + pts[pts.length - 1].x + ',' + (T + ph) + ' L' + pts[0].x + ',' + (T + ph) + ' Z';
+  var grid = [0, yMax / 2, yMax].map(function (t) {
+    return '<line x1="' + L + '" y1="' + r1(y(t)) + '" x2="' + (W - R) + '" y2="' + r1(y(t)) + '" stroke="#eef3f1" stroke-width="1"/>' +
+      '<text x="' + (L - 5) + '" y="' + (r1(y(t)) + 3) + '" font-size="9.5" fill="#5f716e" text-anchor="end">' + pct1(t) + '</text>';
+  }).join('');
+  var step = ms.length > 8 ? 2 : 1;
+  var labels = ms.map(function (m, i) {
+    return (i % step === 0 || i === ms.length - 1)
+      ? '<text x="' + r1(x(i)) + '" y="' + (H - 7) + '" font-size="9.5" fill="#5f716e" text-anchor="middle">' + esc(fmtMonthShort(m.month)) + '</text>' : '';
+  }).join('');
+  var dots = ms.map(function (m, i) {
+    var s = i === sel;
+    return (s ? '<circle cx="' + pts[i].x + '" cy="' + pts[i].y + '" r="9" fill="none" stroke="#0d9488" stroke-opacity="0.3" stroke-width="2"/>' : '') +
+      '<circle cx="' + pts[i].x + '" cy="' + pts[i].y + '" r="' + (s ? 5 : 3.5) + '" fill="' + (s ? '#0d9488' : '#fff') + '" stroke="#0d9488" stroke-width="2"/>' +
+      '<circle data-act="perfPoint" data-arg="' + bi + ':' + i + '" cx="' + pts[i].x + '" cy="' + pts[i].y + '" r="12" fill="transparent"/>';
+  }).join('');
+  return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Monthly return % for ' + esc(b.name) + '">' +
+    grid + '<path d="' + area + '" fill="#0d9488" fill-opacity="0.10"/>' +
+    '<path d="' + line + '" fill="none" stroke="#0d9488" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>' +
+    labels + dots + '</svg>';
+}
+function renderPerf() {
+  var wrap = $('perfWrap'); if (!wrap) return;
+  var bs = (PERF && PERF.businesses) || [];
+  if (!bs.length) { wrap.classList.add('hidden'); return; }
+  wrap.classList.remove('hidden');
+  $('perf').innerHTML = bs.map(function (b, bi) {
+    var ms = b.months || [];
+    if (!ms.length) {
+      return '<div class="card"><div class="between"><b>' + esc(b.name) + '</b><span class="badge">No profit yet</span></div>' +
+        '<p class="mut small">No profit recorded for this business yet — record a profit to start the chart.</p>' +
+        '<div class="rowline"><span>Invested now</span><b>' + tk(b.investedNow) + '</b></div></div>';
+    }
+    var sel = openPerf[b.name] == null ? ms.length - 1 : openPerf[b.name];
+    if (sel < 0) sel = 0; if (sel >= ms.length) sel = ms.length - 1;
+    var m = ms[sel];
+    var latest = '<div class="rowline"><span>Latest</span><b>' + esc(fmtMonthShort(b.latest.month)) + ' · ' + pct2(b.latest.pct) + '</b></div>';
+    if (b.prev) {
+      var d = r2(b.latest.pct - b.prev.pct);
+      latest = '<div class="rowline"><span>Latest</span><b>' + esc(fmtMonthShort(b.latest.month)) + ' · ' + pct2(b.latest.pct) +
+        ' <span class="mut">(' + (d > 0.004 ? 'up ' : d < -0.004 ? 'down ' : 'same as ') + (Math.abs(d) > 0.004 ? pct2(Math.abs(d)) + ' vs ' + esc(fmtMonthShort(b.prev.month)) : esc(fmtMonthShort(b.prev.month))) + ')</span></b></div>';
+    }
+    return '<div class="card"><div class="between"><b>' + esc(b.name) + '</b><span class="badge">Avg ' + pct2(b.avgPct) + ' / month</span></div>' +
+      perfChartSVG(b, sel, bi) +
+      '<div class="mut small">' + esc(fmtMonth(m.month)) + ' · Invested ' + tk(m.invested) + ' · Profit ' + tk(m.profit) + ' · <b>' + pct2(m.pct) + '</b> of invested</div>' +
+      '<div class="rowline"><span>Best month</span><b>' + esc(fmtMonth(b.best.month)) + ' · ' + pct2(b.best.pct) + '</b></div>' +
+      latest +
+      '<div class="rowline"><span>Total profit received</span><b>' + tk(b.totalProfit) + '</b></div>' +
+      '<div class="rowline"><span>Invested now</span><b>' + tk(b.investedNow) + '</b></div></div>';
   }).join('');
 }
 
@@ -1021,6 +1106,13 @@ var ACT = {
     var box = el.parentNode.parentNode.querySelector('.stmt');
     if (openStmt[s.name]) { box.innerHTML = statementHTML(s); box.classList.remove('hidden'); el.textContent = 'Hide statement'; }
     else { box.classList.add('hidden'); el.textContent = 'Statement'; }
+  },
+  perfPoint: function (el, arg) {
+    var p = String(arg || '').split(':');
+    var b = (PERF && PERF.businesses || [])[Number(p[0])];
+    if (!b || !b.months || !b.months[Number(p[1])]) return;
+    openPerf[b.name] = Number(p[1]);
+    renderPerf();
   },
   filter: function (el, f) {
     filt = f;
