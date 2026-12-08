@@ -221,7 +221,7 @@ input.big{font-size:24px;font-weight:700;padding:14px}
         </div></details>
       </div>
       <button class="btn danger" style="margin-top:16px" data-act="logout">Log out</button>
-      <p class="mut small" style="text-align:center;margin-top:14px">Page version V8.8 · my card in People</p>
+      <p class="mut small" style="text-align:center;margin-top:14px">Page version V8.9 · debt card one line</p>
     </section>
   </main>
 
@@ -396,7 +396,7 @@ function personCard(s) {
 function renderHome() {
   var d = DATA, o = others();
   $('stats').innerHTML =
-    '<div class="stat hero"><span>Total debt on me</span><b>' + tk(d.totals.debt) + '</b><span>' + o.length + ' ' + (o.length === 1 ? 'person' : 'people') + '</span></div>' +
+    '<div class="stat hero"><span>Total debt on me · ' + o.length + ' ' + (o.length === 1 ? 'person' : 'people') + '</span><b>' + tk(d.totals.debt) + '</b></div>' +
     '<div class="stat"><span>Invested</span><b>' + tk(d.totals.invested) + '</b></div>' +
     '<div class="stat"><span>Profit received</span><b>' + tk(d.totals.profit) + '</b></div>' +
     '<div class="stat"><span>My profit share</span><b>' + tk(d.totals.myProfit) + '</b></div>';
