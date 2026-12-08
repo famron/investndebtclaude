@@ -171,6 +171,8 @@ input.big{font-size:24px;font-weight:700;padding:14px}
     <!-- HOME -->
     <section id="tab-home">
       <div class="stats" id="stats"></div>
+      <h2>My current status</h2>
+      <div class="card" id="myStatus"></div>
       <h2>People</h2>
       <div class="cards" id="people"></div>
       <h2>Businesses</h2>
@@ -219,7 +221,7 @@ input.big{font-size:24px;font-weight:700;padding:14px}
         </div></details>
       </div>
       <button class="btn danger" style="margin-top:16px" data-act="logout">Log out</button>
-      <p class="mut small" style="text-align:center;margin-top:14px">Page version V8.3 · profit by month &amp; full edit</p>
+      <p class="mut small" style="text-align:center;margin-top:14px">Page version V8.4 · my status &amp; return to savings</p>
     </section>
   </main>
 
@@ -372,6 +374,14 @@ function renderHome() {
     '<div class="stat"><span>Profit received</span><b>' + tk(d.totals.profit) + '</b></div>' +
     '<div class="stat"><span>My profit share</span><b>' + tk(d.totals.myProfit) + '</b></div>';
 
+  $('myStatus').innerHTML =
+    '<div class="rowline"><span>Invested still held</span><b>' + tk(d.totals.selfInvested) + '</b></div>' +
+    '<div class="mut small">All money still invested: ' + tk(d.totals.totalInvestedHeld) + '</div>' +
+    '<div class="rowline"><span>Profit made so far</span><b>' + tk(d.totals.selfProfitMade) + '</b></div>' +
+    '<div class="mut small">Liquid profit ' + tk(d.totals.myProfit) + ' · re-invested ' + tk(d.totals.selfProfitReinvested) + ' · in deposits ' + tk(d.totals.selfProfitDeposited) + '</div>' +
+    '<div class="rowline"><span>Liquid in my hand</span><b>' + tk(d.totals.liquidInHand) + '</b></div>' +
+    '<div class="mut small">Mine ' + tk(d.totals.selfLiquid) + ' · others ' + tk(d.totals.othersLiquid) + '</div>';
+
   $('people').innerHTML = o.map(function (s) {
     var idx = DATA.stakeholders.indexOf(s), open = !!openPeople[s.name];
     return '<div class="card person"><button class="head" data-act="person" data-arg="' + idx + '" aria-expanded="' + open + '">' +
@@ -503,6 +513,7 @@ function investedAt(biz, cutoff) {
   });
   (DATA.conversions || []).forEach(function (cv) { if (cv.business === biz && (!cutoff || cv.date <= cutoff)) m[cv.stakeholder] = (m[cv.stakeholder] || 0) + cv.amount; });
   (DATA.withdrawals || []).forEach(function (wd) { if (wd.business === biz && (!cutoff || wd.date <= cutoff)) m[wd.stakeholder] = Math.max(0, (m[wd.stakeholder] || 0) - wd.amount); });
+  (DATA.returns || []).forEach(function (rt) { if (rt.business === biz && (!cutoff || rt.date <= cutoff)) m[rt.stakeholder] = Math.max(0, (m[rt.stakeholder] || 0) - rt.amount); });
   return m;
 }
 function asOfTotal(biz, cutoff) { var base = investedAt(biz, cutoff); var t = 0; Object.keys(base).forEach(function (n) { t += base[n]; }); return t; }
@@ -641,7 +652,7 @@ FORMS.withdraw = {
   quick: function () { var h = this.held(); return h > 0.5 ? fillBtn('Everything ' + tk(h), h) : ''; },
   hint: function () {
     var h = this.held(), a = num(gv('amount'));
-    var t = '<b>' + esc(F.v.who) + '</b> has ' + tk(h) + ' invested in ' + esc(gv('biz')) + '. Savings and profit are not touched — pay those separately.';
+    var t = '<b>' + esc(F.v.who) + '</b> has ' + tk(h) + ' invested in ' + esc(gv('biz')) + '. Savings and profit are not touched — pay those separately. If the money should stay with you as savings instead, use "Investment returned as savings" from the New entry menu.';
     if (a > h + 0.005) t += '<div class="warn">More than is invested here.</div>';
     return t;
   },
@@ -650,6 +661,26 @@ FORMS.withdraw = {
   request: function () {
     var a = num(gv('amount'));
     return ['withdrawInvestment', [token, { date: gv('date') || today(), stakeholder: F.v.who, business: gv('biz'), amount: a, txn: gv('txn'), note: gv('note') }], 'Returned ' + tk(a) + ' to ' + F.v.who + '.'];
+  }
+};
+
+FORMS.returnSave = {
+  title: 'Investment returned as savings',
+  init: function () { F.v.who = F.v.who || names()[1] || names()[0]; F.v.biz = F.v.biz || bizNames()[0]; },
+  build: function () { return field('Whose money came back?', chips('who', opts(names()), F.v.who)) + bizField() + field('Amount returned (৳)', amountInp()) + qslot() + txnField() + more(dateNote()); },
+  held: function () { var s = st(F.v.who); return (s && s.investedByBiz && s.investedByBiz[gv('biz')]) || 0; },
+  quick: function () { var h = this.held(); return h > 0.5 ? fillBtn('Everything ' + tk(h), h) : ''; },
+  hint: function () {
+    var h = this.held(), a = num(gv('amount'));
+    var t = '<b>' + esc(F.v.who) + '</b> has ' + tk(h) + ' invested in ' + esc(gv('biz')) + '. The money stops being invested and is kept as savings in your hand — the total you owe stays the same.';
+    if (a > h + 0.005) t += '<div class="warn">More than is invested here.</div>';
+    return t;
+  },
+  label: function () { var a = num(gv('amount')); return a > 0 ? 'Keep ' + tk(a) + ' as savings' : 'Keep as savings'; },
+  validate: function () { if (!(num(gv('amount')) > 0)) return 'Enter an amount.'; if (num(gv('amount')) > this.held() + 0.005) return 'That is more than is invested.'; },
+  request: function () {
+    var a = num(gv('amount'));
+    return ['returnToSavings', [token, { date: gv('date') || today(), stakeholder: F.v.who, business: gv('biz'), amount: a, txn: gv('txn'), note: gv('note') }], 'Kept ' + tk(a) + ' as savings for ' + F.v.who + '.'];
   }
 };
 
@@ -758,6 +789,7 @@ function linkedDesc(p) {
   if (d === 'Savings converted to investment') return 'This also removes the linked conversion record.';
   if (d.indexOf('Deposit to ') === 0) return 'This also removes the linked deposit record.';
   if (d === 'Investment withdrawn') return 'This also removes the linked withdrawal record.';
+  if (d === 'Investment returned as savings') return 'This also removes the linked return — the amount counts as invested again.';
   return 'Only this proof entry is removed; no balances change.';
 }
 
@@ -820,7 +852,7 @@ FORMS.edit = {
   label: function () { return 'Save changes'; },
   validate: function () {
     if (!(num(gv('amount')) > 0)) return 'Enter an amount above 0.';
-    var needsBiz = ['Received from stakeholder', 'Received from business', 'Profit re-invested', 'Savings converted to investment', 'Investment withdrawn'].indexOf(F.v.dir) >= 0 || F.v.dir.indexOf('Deposit to ') === 0;
+    var needsBiz = ['Received from stakeholder', 'Received from business', 'Profit re-invested', 'Savings converted to investment', 'Investment withdrawn', 'Investment returned as savings'].indexOf(F.v.dir) >= 0 || F.v.dir.indexOf('Deposit to ') === 0;
     if (F.v.dir === 'Received from stakeholder' && F.v.type === 'Savings') needsBiz = false;
     if (needsBiz && !gv('biz')) return 'Choose a business.';
     if (F.v.dir !== 'Received from business' && !gv('party').trim()) return 'Enter a person.';
@@ -860,6 +892,7 @@ function openMenu() {
     tile('profit', 'trend', 'in', 'Profit received', 'A business paid out profit') +
     tile('pay', 'out', 'out', 'I paid someone', 'Pay a person what I owe them') +
     tile('withdraw', 'undo', 'out', 'Return investment', 'Give invested money back') +
+    tile('returnSave', 'swap', 'move', 'Investment returned as savings', 'Business gave money back — keep it as savings with me') +
     tile('reinvest', 'trend', 'move', 'Re-invest profit', 'Turn profit already received into investment') +
     '<details class="more"><summary>More actions</summary>' +
     tile('convert', 'swap', 'move', 'Savings → investment', 'Move someone\'s savings into a business') +
