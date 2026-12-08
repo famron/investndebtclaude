@@ -412,6 +412,7 @@ function title(p) {
   if (x === 'Received from business') return 'Profit from ' + p.party;
   if (x === 'Out to stakeholder' || x === 'Out to business') return 'Paid to ' + p.party;
   if (x === 'Investment withdrawn') return 'Returned to ' + p.party;
+  if (x === 'Profit re-invested') return 'Profit re-invested · ' + p.party;
   if (x === 'Savings converted to investment') return 'Savings → investment · ' + p.party;
   return x + ' · ' + p.party;
 }
@@ -515,11 +516,13 @@ FORMS.money = {
 
 FORMS.profit = {
   title: 'Profit received',
-  init: function () { F.v.biz = F.v.biz || bizNames()[0]; F.v.alloc = F.v.alloc || ''; },
+  multi: { reinv: true },
+  init: function () { F.v.biz = F.v.biz || bizNames()[0]; F.v.alloc = F.v.alloc || ''; F.v.reinv = F.v.reinv || []; },
   build: function () {
     var b = bz(F.v.biz);
     return bizField() + field('Profit paid out by the business (৳)', amountInp()) +
       field('For which month', inp('month', 'type="month" value="' + prevMonth() + '"')) + txnField() +
+      field('Re-invest a share? <span class="mut small">(tick who — leave empty to keep it as profit owed)</span>', chips('reinv', opts(names()), F.v.reinv, true)) +
       more(dateNote() + field('Invested amount this profit is on (৳)', inp('onamt', 'type="number" inputmode="decimal" min="0" step="any" value="' + r2(b ? b.invested : 0) + '"')) +
         field('Who gets this profit?', chips('alloc', [{ v: '', l: 'Everyone, by share' }].concat(opts(names())), F.v.alloc)));
   },
@@ -529,14 +532,22 @@ FORMS.profit = {
     if (!(a > 0)) return 'The app splits profit by each person\'s invested share and adds it to what you owe them.';
     var rows = splitFor(gv('biz'), a, F.v.alloc);
     if (!rows.length) return 'Nobody has money invested in this business yet.';
-    return (F.v.alloc ? 'All goes to ' : 'Split: ') + rows.map(function (r) { return '<b>' + esc(r.name) + '</b> ' + tk(r.amt); }).join(' · ');
+    var t = (F.v.alloc ? 'All goes to ' : 'Split: ') + rows.map(function (r) { return '<b>' + esc(r.name) + '</b> ' + tk(r.amt); }).join(' · ');
+    if (F.v.reinv.length) {
+      var ri = F.v.reinv.map(function (n) { var r = rows.filter(function (x) { return x.name === n; })[0]; return { n: n, a: r ? Math.round(r.amt) : 0 }; });
+      t += '<br>Re-invested into ' + esc(gv('biz')) + ': ' + ri.map(function (x) { return '<b>' + esc(x.n) + '</b> ' + (x.a > 0 ? tk(x.a) : 'nothing (no share)'); }).join(' · ') + '. The rest stays as profit owed.';
+    }
+    return t;
   },
-  label: function () { var a = num(gv('amount')); return a > 0 ? 'Save ' + tk(a) + ' profit' : 'Save profit'; },
+  label: function () { var a = num(gv('amount')); return a > 0 ? 'Save ' + tk(a) + ' profit' + (F.v.reinv.length ? ' + re-invest' : '') : 'Save profit'; },
   validate: function () { if (!gv('biz')) return 'Choose a business.'; if (!(num(gv('amount')) > 0)) return 'Enter the profit amount.'; },
   request: function () {
     var a = num(gv('amount'));
-    return ['addProfit', [token, { date: gv('date') || today(), business: gv('biz'), amount: a, txn: gv('txn'), note: gv('note'), forMonth: gv('month'), onAmount: gv('onamt'), allocateTo: F.v.alloc }],
-      'Profit of ' + tk(a) + ' saved.'];
+    return ['addProfit', [token, { date: gv('date') || today(), business: gv('biz'), amount: a, txn: gv('txn'), note: gv('note'), forMonth: gv('month'), onAmount: gv('onamt'), allocateTo: F.v.alloc, reinvest: F.v.reinv.slice() }],
+      function (res) {
+        var ri = (res && res.reinvested) || [];
+        return 'Profit of ' + tk(a) + ' saved.' + (ri.length ? ' Re-invested: ' + ri.map(function (x) { return x.name + ' ' + tk(x.amount); }).join(', ') + '.' : '');
+      }];
   }
 };
 
@@ -609,6 +620,26 @@ FORMS.convert = {
   }
 };
 
+FORMS.reinvest = {
+  title: 'Re-invest profit',
+  init: function () { F.v.who = F.v.who || names()[0]; F.v.biz = F.v.biz || bizNames()[0]; },
+  build: function () { return field('Whose profit?', chips('who', opts(names()), F.v.who)) + bizField() + field('Amount to re-invest (৳)', amountInp()) + qslot() + field('Which months? (optional)', inp('note', 'placeholder="e.g. Nov–Jan"')) + txnField() + more(field('Date', inp('date', 'type="date" value="' + today() + '"'))); },
+  avail: function () { var s = st(F.v.who); if (!s) return 0; var pa = (s.profitByBiz && s.profitByBiz[gv('biz')]) || 0; return Math.max(0, Math.min(pa, s.liquid)); },
+  quick: function () { var v = Math.floor(this.avail()); return v > 0 ? fillBtn('All profit ' + tk(v), v) : ''; },
+  hint: function () {
+    var v = this.avail(), a = num(gv('amount'));
+    var t = '<b>' + esc(F.v.who) + '</b> has ' + tk(Math.floor(v)) + ' of profit available in ' + esc(gv('biz')) + '. It moves from profit owed into invested. Profit is split on current invested amounts, so everyone\'s profit share shifts slightly.';
+    if (a > v + 0.005) t += '<div class="warn">More than the profit available.</div>';
+    return t;
+  },
+  label: function () { var a = num(gv('amount')); return a > 0 ? 'Re-invest ' + tk(a) + ' for ' + F.v.who : 'Re-invest profit'; },
+  validate: function () { if (!(num(gv('amount')) > 0)) return 'Enter an amount.'; if (num(gv('amount')) > this.avail() + 0.005) return 'That is more than the profit available.'; },
+  request: function () {
+    var a = num(gv('amount'));
+    return ['reinvestProfit', [token, { date: gv('date') || today(), stakeholder: F.v.who, business: gv('biz'), amount: a, txn: gv('txn'), note: gv('note') }], 'Re-invested ' + tk(a) + ' for ' + F.v.who + '.'];
+  }
+};
+
 FORMS.deposit = {
   title: 'Deposit to a pot',
   multi: { who: true },
@@ -666,6 +697,7 @@ function openMenu() {
     tile('profit', 'trend', 'in', 'Profit received', 'A business paid out profit') +
     tile('pay', 'out', 'out', 'I paid someone', 'Pay a person what I owe them') +
     tile('withdraw', 'undo', 'out', 'Return investment', 'Give invested money back') +
+    tile('reinvest', 'trend', 'move', 'Re-invest profit', 'Turn profit already received into investment') +
     '<details class="more"><summary>More actions</summary>' +
     tile('convert', 'swap', 'move', 'Savings → investment', 'Move someone\'s savings into a business') +
     tile('deposit', 'swap', 'move', 'Deposit to a pot', 'Fixed amount per person into a named pot') +
@@ -742,7 +774,11 @@ var ACT = {
     [].forEach.call($('actFilters').children, function (c) { c.classList.toggle('on', c === el); });
     renderActivity();
   },
-  new: function () { if (DATA) openMenu(); },
+  new: function () {
+    if (!DATA) return;
+    if (!DATA.businesses.length) { toast('Add a business first (More tab).', true); return; }
+    openMenu();
+  },
   form: function (el, kind) { openForm(kind, {}); },
   formFor: function (el, arg) { var p = arg.split(':'); var s = DATA.stakeholders[Number(p[1])]; openForm(p[0], { who: s && s.name }); },
   back: function () { openMenu(); },
