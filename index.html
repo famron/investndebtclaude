@@ -249,7 +249,8 @@ input.big{font-size:24px;font-weight:700;padding:14px}
 
 /* ---------- config ---------- */
 // The Apps Script web app URL — the JSON API this page talks to.
-var WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbyybO2r7cG0z7L1xAAw0XCBw7neRl6KI3bRTHIQ_GuTH_4ErX2y-PwLQ86CgnT7I2Q/exec';
+// Paste the deployed web app URL here: it looks like https://script.google.com/macros/s/AKfy.../exec
+var WEB_APP_URL = 'PASTE_YOUR_EXEC_URL_HERE';
 // 'POST' keeps passwords/tokens out of the URL (needs Code.gs V7 deployed).
 // Set to 'GET' to go back to the old URL style if POST ever misbehaves.
 var TRANSPORT = 'POST';
@@ -309,6 +310,7 @@ function call(fn, args) {
 // run(fn, args, ok(result, fullResponse), fail(message))
 function run(fn, args, ok, fail) {
   var onFail = fail || function (m) { toast(m, true); };
+  if (WEB_APP_URL.indexOf('https://script.google.com/macros/s/') !== 0 || WEB_APP_URL.slice(-5) !== '/exec') { onFail('Set WEB_APP_URL at the top of the script in index.html to your deployed /exec URL.'); return; }
   call(fn, args).then(function (out) {
     if (out && out.ok) { if (ok) ok(out.result, out); }
     else onFail((out && out.error) || 'Something went wrong.');
