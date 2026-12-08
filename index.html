@@ -63,6 +63,8 @@ h2:first-child{margin-top:4px}
 .btn.ghost{background:#fff;color:var(--teal2);border:1.5px solid var(--teal);box-shadow:none}
 .btn.sm{width:auto;padding:8px 14px;font-size:13px;border-radius:12px}
 .btn.danger{background:#fff;color:var(--red);border:1.5px solid #fca5a5;box-shadow:none}
+.check{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#f8fafc;font-size:14px;cursor:pointer;margin-bottom:12px}
+.check input{width:19px;height:19px;accent-color:var(--teal);flex:none;cursor:pointer}
 .fab{position:fixed;right:max(16px,calc((100vw - 960px)/2 + 16px));bottom:calc(72px + env(safe-area-inset-bottom));z-index:6;display:flex;align-items:center;gap:8px;padding:14px 20px;border-radius:99px;background:linear-gradient(120deg,#0f766e,#0d9488);color:#fff;font-weight:800;box-shadow:0 8px 24px rgba(13,148,136,.45)}
 .fab:active{transform:scale(.96)}
 
@@ -221,7 +223,7 @@ input.big{font-size:24px;font-weight:700;padding:14px}
         </div></details>
       </div>
       <button class="btn danger" style="margin-top:16px" data-act="logout">Log out</button>
-      <p class="mut small" style="text-align:center;margin-top:14px">Page version V8.4 · my status &amp; return to savings</p>
+      <p class="mut small" style="text-align:center;margin-top:14px">Page version V8.7 · keep-as-savings checkbox</p>
     </section>
   </main>
 
@@ -374,13 +376,28 @@ function renderHome() {
     '<div class="stat"><span>Profit received</span><b>' + tk(d.totals.profit) + '</b></div>' +
     '<div class="stat"><span>My profit share</span><b>' + tk(d.totals.myProfit) + '</b></div>';
 
+  // The same person card the other stakeholders get: avatar, name and
+  // relation, Invested · Liquid summary, total on the right, expandable
+  // detail with the same rows — plus my two extra rows (profit made,
+  // liquid in hand). Open by default so the numbers are visible, and it
+  // collapses like the others when tapped.
+  var me = d.stakeholders.filter(function (x) { return x.isSelf; })[0] || d.stakeholders[0];
+  var meIdx = DATA.stakeholders.indexOf(me);
+  var meOpen = openPeople[me.name] !== false;
   $('myStatus').innerHTML =
-    '<div class="rowline"><span>Invested still held</span><b>' + tk(d.totals.selfInvested) + '</b></div>' +
-    '<div class="mut small">All money still invested: ' + tk(d.totals.totalInvestedHeld) + '</div>' +
+    '<div class="card person"><button class="head" data-act="person" data-arg="' + meIdx + '" aria-expanded="' + meOpen + '">' +
+    '<span class="avatar">' + esc((me.name || '?').charAt(0).toUpperCase()) + '</span>' +
+    '<span class="grow"><b>' + esc(me.name) + '</b> <span class="mut small">' + esc(me.relation) + '</span><br><span class="mut small">Invested ' + tk(me.investedLeft) + ' · Liquid ' + tk(me.liquid) + '</span></span>' +
+    '<span class="owe">' + tk(me.total) + '<small>total</small></span></button>' +
+    '<div class="pdetail' + (meOpen ? '' : ' hidden') + '">' +
+    '<div class="rowline"><span>Invested (still held)</span><b>' + tk(me.investedLeft) + '</b></div>' +
+    '<div class="rowline"><span>Liquid (savings + profit − paid out)</span><b>' + tk(me.liquid) + '</b></div>' +
+    '<div class="mut small">Savings ' + tk(me.savings) + ' · Profit share ' + tk(me.profit) + ' · Paid out ' + tk(me.payouts) + '</div>' +
     '<div class="rowline"><span>Profit made so far</span><b>' + tk(d.totals.selfProfitMade) + '</b></div>' +
-    '<div class="mut small">Liquid profit ' + tk(d.totals.myProfit) + ' · re-invested ' + tk(d.totals.selfProfitReinvested) + ' · in deposits ' + tk(d.totals.selfProfitDeposited) + '</div>' +
     '<div class="rowline"><span>Liquid in my hand</span><b>' + tk(d.totals.liquidInHand) + '</b></div>' +
-    '<div class="mut small">Mine ' + tk(d.totals.selfLiquid) + ' · others ' + tk(d.totals.othersLiquid) + '</div>';
+    '<div class="mut small">In hand: mine ' + tk(d.totals.selfLiquid) + ' · others ' + tk(d.totals.othersLiquid) + '. Of the profit made, ' + tk(d.totals.myProfit) + ' is liquid and ' + tk(d.totals.selfProfitReinvested) + ' is re-invested.</div>' +
+    (me.futureProfit > 0 ? '<div class="mut small">Fixed terms still running: profit of ' + tk(me.futureProfit) + ' expected.</div>' : '') +
+    '</div></div>';
 
   $('people').innerHTML = o.map(function (s) {
     var idx = DATA.stakeholders.indexOf(s), open = !!openPeople[s.name];
@@ -647,40 +664,24 @@ FORMS.pay = {
 FORMS.withdraw = {
   title: 'Return investment',
   init: function () { F.v.who = F.v.who || names()[1] || names()[0]; F.v.biz = F.v.biz || bizNames()[0]; },
-  build: function () { return field('Return money to', chips('who', opts(names()), F.v.who)) + bizField() + field('Amount (৳)', amountInp()) + qslot() + txnField() + more(dateNote()); },
+  build: function () { return field('Return money to', chips('who', opts(names()), F.v.who)) + bizField() + field('Amount (৳)', amountInp()) + qslot() +
+    '<label class="check"><input type="checkbox" id="f_keepSave"> Keep this money as savings with me</label>' + txnField() + more(dateNote()); },
   held: function () { var s = st(F.v.who); return (s && s.investedByBiz && s.investedByBiz[gv('biz')]) || 0; },
   quick: function () { var h = this.held(); return h > 0.5 ? fillBtn('Everything ' + tk(h), h) : ''; },
+  keepSave: function () { var el = $('f_keepSave'); return !!(el && el.checked); },
   hint: function () {
     var h = this.held(), a = num(gv('amount'));
-    var t = '<b>' + esc(F.v.who) + '</b> has ' + tk(h) + ' invested in ' + esc(gv('biz')) + '. Savings and profit are not touched — pay those separately. If the money should stay with you as savings instead, use "Investment returned as savings" from the New entry menu.';
+    var t = this.keepSave()
+      ? '<b>' + esc(F.v.who) + '</b> has ' + tk(h) + ' invested in ' + esc(gv('biz')) + '. The money stops being invested and is kept as savings in your hand — the total you owe stays the same.'
+      : '<b>' + esc(F.v.who) + '</b> has ' + tk(h) + ' invested in ' + esc(gv('biz')) + '. Savings and profit are not touched — pay those separately.';
     if (a > h + 0.005) t += '<div class="warn">More than is invested here.</div>';
     return t;
   },
-  label: function () { var a = num(gv('amount')); return a > 0 ? 'Return ' + tk(a) + ' to ' + F.v.who : 'Return investment'; },
+  label: function () { var a = num(gv('amount')); return a > 0 ? (this.keepSave() ? 'Keep ' + tk(a) + ' as savings' : 'Return ' + tk(a) + ' to ' + F.v.who) : 'Return investment'; },
   validate: function () { if (!(num(gv('amount')) > 0)) return 'Enter an amount.'; if (num(gv('amount')) > this.held() + 0.005) return 'That is more than is invested.'; },
   request: function () {
-    var a = num(gv('amount'));
-    return ['withdrawInvestment', [token, { date: gv('date') || today(), stakeholder: F.v.who, business: gv('biz'), amount: a, txn: gv('txn'), note: gv('note') }], 'Returned ' + tk(a) + ' to ' + F.v.who + '.'];
-  }
-};
-
-FORMS.returnSave = {
-  title: 'Investment returned as savings',
-  init: function () { F.v.who = F.v.who || names()[1] || names()[0]; F.v.biz = F.v.biz || bizNames()[0]; },
-  build: function () { return field('Whose money came back?', chips('who', opts(names()), F.v.who)) + bizField() + field('Amount returned (৳)', amountInp()) + qslot() + txnField() + more(dateNote()); },
-  held: function () { var s = st(F.v.who); return (s && s.investedByBiz && s.investedByBiz[gv('biz')]) || 0; },
-  quick: function () { var h = this.held(); return h > 0.5 ? fillBtn('Everything ' + tk(h), h) : ''; },
-  hint: function () {
-    var h = this.held(), a = num(gv('amount'));
-    var t = '<b>' + esc(F.v.who) + '</b> has ' + tk(h) + ' invested in ' + esc(gv('biz')) + '. The money stops being invested and is kept as savings in your hand — the total you owe stays the same.';
-    if (a > h + 0.005) t += '<div class="warn">More than is invested here.</div>';
-    return t;
-  },
-  label: function () { var a = num(gv('amount')); return a > 0 ? 'Keep ' + tk(a) + ' as savings' : 'Keep as savings'; },
-  validate: function () { if (!(num(gv('amount')) > 0)) return 'Enter an amount.'; if (num(gv('amount')) > this.held() + 0.005) return 'That is more than is invested.'; },
-  request: function () {
-    var a = num(gv('amount'));
-    return ['returnToSavings', [token, { date: gv('date') || today(), stakeholder: F.v.who, business: gv('biz'), amount: a, txn: gv('txn'), note: gv('note') }], 'Kept ' + tk(a) + ' as savings for ' + F.v.who + '.'];
+    var a = num(gv('amount')), keep = this.keepSave();
+    return ['withdrawInvestment', [token, { date: gv('date') || today(), stakeholder: F.v.who, business: gv('biz'), amount: a, txn: gv('txn'), note: gv('note'), keepAsSavings: keep }], keep ? 'Kept ' + tk(a) + ' as savings for ' + F.v.who + '.' : 'Returned ' + tk(a) + ' to ' + F.v.who + '.'];
   }
 };
 
@@ -891,8 +892,7 @@ function openMenu() {
     tile('money', 'inn', 'in', 'Money received', 'Someone gave me money to invest or keep') +
     tile('profit', 'trend', 'in', 'Profit received', 'A business paid out profit') +
     tile('pay', 'out', 'out', 'I paid someone', 'Pay a person what I owe them') +
-    tile('withdraw', 'undo', 'out', 'Return investment', 'Give invested money back') +
-    tile('returnSave', 'swap', 'move', 'Investment returned as savings', 'Business gave money back — keep it as savings with me') +
+    tile('withdraw', 'undo', 'out', 'Return investment', 'Give invested money back — or keep it as savings') +
     tile('reinvest', 'trend', 'move', 'Re-invest profit', 'Turn profit already received into investment') +
     '<details class="more"><summary>More actions</summary>' +
     tile('convert', 'swap', 'move', 'Savings → investment', 'Move someone\'s savings into a business') +
