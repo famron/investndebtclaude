@@ -217,7 +217,7 @@ input.big{font-size:24px;font-weight:700;padding:14px}
         </div></details>
       </div>
       <button class="btn danger" style="margin-top:16px" data-act="logout">Log out</button>
-      <p class="mut small" style="text-align:center;margin-top:14px">Page version V8 · re-invest profit</p>
+      <p class="mut small" style="text-align:center;margin-top:14px">Page version V8.1 · re-invest profit</p>
     </section>
   </main>
 
@@ -298,8 +298,16 @@ function toast(m, err) {
 }
 
 /* ---------- network ---------- */
+function appUrl() { return String(WEB_APP_URL).replace(/\s+/g, ''); }
+function urlProblem() {
+  var u = appUrl();
+  if (!/^https:\/\//.test(u) || u.indexOf('PASTE_') >= 0) return 'WEB_APP_URL is not set. Paste your deployed web app URL near the top of the script in index.html.';
+  if (u.indexOf('/library/') >= 0) return 'WEB_APP_URL is a library link. Use the web app URL from Deploy → New deployment → Web app (ends with /exec).';
+  if (/\/dev(\?|$)/.test(u)) return 'WEB_APP_URL ends with /dev (test URL). Use the deployed URL that ends with /exec.';
+  return '';
+}
 function call(fn, args) {
-  var url = WEB_APP_URL, opts;
+  var url = appUrl(), opts;
   if (TRANSPORT === 'GET') {
     url += '?fn=' + encodeURIComponent(fn) + '&args=' + encodeURIComponent(JSON.stringify(args || []));
   } else {
@@ -311,7 +319,8 @@ function call(fn, args) {
 // run(fn, args, ok(result, fullResponse), fail(message))
 function run(fn, args, ok, fail) {
   var onFail = fail || function (m) { toast(m, true); };
-  if (WEB_APP_URL.indexOf('https://script.google.com/macros/s/') !== 0 || WEB_APP_URL.slice(-5) !== '/exec') { onFail('Set WEB_APP_URL at the top of the script in index.html to your deployed /exec URL.'); return; }
+  var bad = urlProblem();
+  if (bad) { onFail(bad); return; }
   call(fn, args).then(function (out) {
     if (out && out.ok) { if (ok) ok(out.result, out); }
     else onFail((out && out.error) || 'Something went wrong.');
