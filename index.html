@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<title>Debt &amp; Investment Tracker</title>
+<style>
+*{box-sizing:border-box}
+:root{--teal:#0d9488;--teal2:#0f766e;--deep:#134e4a;--ink:#0f1f1d;--mut:#5f716e;--card:#fff;--line:#dce8e4;--red:#dc2626;--green:#15803d;--amber:#b45309;--shadow:0 1px 3px rgba(15,60,55,.08),0 8px 24px rgba(15,60,55,.07)}
+html{scroll-behavior:smooth}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--ink);background:linear-gradient(160deg,#d7efe8 0%,#eaf4f1 40%,#fdf8ec 100%) fixed;min-height:100vh;-webkit-tap-highlight-color:transparent}
+body.lock{overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+.hidden{display:none!important}
+.app{max-width:960px;margin:0 auto;min-height:100vh}
+.ic{width:20px;height:20px;flex:none}
+.mut{color:var(--mut)} .small{font-size:12.5px}
+.grow{flex:1;min-width:0}
+
+/* header */
+.top{background:linear-gradient(120deg,#0f766e,#0d9488 55%,#14b8a6);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 18px 16px;border-radius:0 0 22px 22px;box-shadow:0 4px 20px rgba(13,92,84,.28);display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+.top h1{font-size:20px;margin:0}
+.top p{margin:2px 0 0;font-size:12.5px;opacity:.9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.icon-btn{width:40px;height:40px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center}
+.top .icon-btn{background:rgba(255,255,255,.18);color:#fff}
+.top .icon-btn.spin .ic{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+main{padding:14px 12px calc(150px + env(safe-area-inset-bottom))}
+h2{font-size:15px;margin:22px 4px 9px;color:var(--deep)}
+h2:first-child{margin-top:4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px;box-shadow:var(--shadow)}
+.cards{display:grid;gap:12px}
+@media(min-width:720px){.cards{grid-template-columns:1fr 1fr}main{padding:20px 24px 150px}}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{background:linear-gradient(180deg,#fff,#f4faf8);border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.stat::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(180deg,var(--teal),#2dd4bf)}
+.stat span{font-size:12px;color:var(--mut);display:block}
+.stat b{display:block;font-size:18px;margin-top:2px}
+.stat.hero{grid-column:1/-1;padding:16px 18px}
+.stat.hero::before{background:linear-gradient(180deg,#f87171,#dc2626)}
+.stat.hero b{font-size:30px;color:var(--red)}
+@media(min-width:720px){.stats{grid-template-columns:1.4fr repeat(3,1fr)}.stat.hero{grid-column:auto}.stat b{font-size:21px}}
+
+/* people / business */
+.person .head{display:flex;align-items:center;gap:12px;width:100%;text-align:left}
+.avatar{width:40px;height:40px;border-radius:50%;background:#ccfbf1;color:var(--teal2);font-weight:800;display:flex;align-items:center;justify-content:center;flex:none}
+.owe{text-align:right;font-weight:800;color:var(--red);font-size:17px}
+.owe small{display:block;font-size:11px;font-weight:600;color:var(--mut)}
+.pdetail{margin-top:10px;border-top:1px solid #edf3f1;padding-top:8px}
+.rowline{display:flex;justify-content:space-between;gap:10px;padding:6px 0;font-size:14px}
+.actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.badge{display:inline-block;font-size:11px;padding:3px 10px;border-radius:99px;background:#ccfbf1;color:var(--teal2);font-weight:700}
+.badge.amber{background:#fef3c7;color:var(--amber)} .badge.green{background:#dcfce7;color:var(--green)}
+.between{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+
+/* buttons */
+.btn{display:block;width:100%;padding:14px 16px;border-radius:14px;background:linear-gradient(120deg,#0f766e,#0d9488);color:#fff;font-weight:700;text-align:center;box-shadow:0 4px 14px rgba(13,148,136,.3)}
+.btn:active{transform:scale(.98)} .btn:disabled{opacity:.55;cursor:default}
+.btn.ghost{background:#fff;color:var(--teal2);border:1.5px solid var(--teal);box-shadow:none}
+.btn.sm{width:auto;padding:8px 14px;font-size:13px;border-radius:12px}
+.btn.danger{background:#fff;color:var(--red);border:1.5px solid #fca5a5;box-shadow:none}
+.fab{position:fixed;right:max(16px,calc((100vw - 960px)/2 + 16px));bottom:calc(72px + env(safe-area-inset-bottom));z-index:6;display:flex;align-items:center;gap:8px;padding:14px 20px;border-radius:99px;background:linear-gradient(120deg,#0f766e,#0d9488);color:#fff;font-weight:800;box-shadow:0 8px 24px rgba(13,148,136,.45)}
+.fab:active{transform:scale(.96)}
+
+/* nav */
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:960px;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line);display:flex;z-index:5;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 0 8px;font-size:12px;color:var(--mut)}
+nav button.on{color:var(--teal);font-weight:800}
+
+/* activity */
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{padding:9px 14px;border-radius:99px;border:1.5px solid #cbdeda;background:#fff;font-weight:600;font-size:14px}
+.chip.on{background:var(--teal);border-color:var(--teal);color:#fff}
+.chip.act{border-style:dashed;color:var(--teal2)}
+.search{width:100%;padding:12px 14px;border:1.5px solid #cbdeda;border-radius:12px;font:inherit;font-size:16px;margin-bottom:12px;background:#fff}
+.item{display:flex;gap:12px;padding:12px 0;border-top:1px solid #edf3f1}
+.item:first-child{border-top:0}
+.ico{width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex:none}
+.ico.in{background:#dcfce7;color:var(--green)} .ico.out{background:#fee2e2;color:var(--red)} .ico.move{background:#e0f2fe;color:#0369a1}
+.amt{text-align:right;font-weight:800;white-space:nowrap}
+.amt.in{color:var(--green)} .amt.out{color:var(--red)}
+.amt small{display:block;font-weight:500;color:var(--mut);font-size:11.5px}
+.txn{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;background:#f0f7f4;border-radius:6px;padding:2px 6px;word-break:break-all;display:inline-block;margin-top:3px}
+.empty{padding:22px 8px;text-align:center;color:var(--mut)}
+
+/* details / accordions */
+details.acc{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);margin-bottom:10px}
+details.acc>summary{padding:14px 16px;font-weight:700;color:var(--deep)}
+details.acc>div{padding:0 16px 16px}
+summary{cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+details.acc>summary::after,details.more>summary::after{content:'';float:right;width:8px;height:8px;margin-top:6px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg);transition:transform .15s}
+details[open]>summary::after{transform:rotate(-135deg)!important;margin-top:9px!important}
+details.more{margin:4px 0 12px;border-top:1px dashed var(--line)}
+details.more>summary{padding:12px 0;font-weight:600;color:var(--teal2);font-size:14px}
+
+/* forms */
+.field{margin-bottom:12px}
+label{font-size:13px;color:var(--mut);display:block;margin:0 0 5px;font-weight:600}
+input,select{width:100%;padding:12px 13px;border:1.5px solid #cbdeda;border-radius:12px;font:inherit;font-size:16px;background:#fff;color:var(--ink);margin:0}
+input:focus,select:focus,.search:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 3px rgba(13,148,136,.18)}
+input.big{font-size:24px;font-weight:700;padding:14px}
+.biz-line{margin:0 0 12px;color:var(--mut);font-size:13.5px}
+.hint{background:#f1f9f7;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13.5px;color:var(--deep);margin:0 0 12px;line-height:1.55}
+.hint:empty{display:none}
+.hint .warn{color:#78350f;background:#fef3c7;border-radius:8px;padding:6px 8px;margin-top:6px}
+.quick{margin:-4px 0 12px}
+.quick:empty{display:none}
+.msg{font-size:13.5px;margin:8px 0 0;color:var(--red)} .msg:empty{display:none}
+.login{max-width:420px;margin:60px auto 0;padding:0 16px}
+.login .card{padding:22px}
+.pw{position:relative}.pw button{position:absolute;right:10px;top:9px;font-size:13px;color:var(--teal2);font-weight:700;padding:4px 6px}
+
+/* sheet */
+.sheet{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.scrim{position:absolute;inset:0;background:rgba(10,30,28,.5)}
+.panel{position:relative;width:100%;max-width:560px;max-height:92vh;display:flex;flex-direction:column;background:#fff;border-radius:22px 22px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.25);animation:up .22s ease}
+@keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+.phead{display:flex;align-items:center;gap:6px;padding:12px 12px 8px}
+.phead h3{margin:0;font-size:17px;flex:1;color:var(--deep)}
+.phead .icon-btn{color:var(--mut)}
+.pbody{overflow-y:auto;padding:4px 18px calc(20px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
+@media(min-width:720px){.sheet{align-items:center}.panel{border-radius:22px}}
+.tile{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:14px;border:1.5px solid var(--line);border-radius:16px;margin-bottom:10px;background:#fff}
+.tile:active{background:#f0fdfa}
+.tile b{display:block;font-size:15.5px}
+.tile small{color:var(--mut);font-size:13px}
+
+.toast{position:fixed;left:50%;bottom:calc(130px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:#0f3d38;color:#fff;padding:11px 18px;border-radius:14px;font-size:14px;z-index:30;opacity:0;pointer-events:none;transition:all .2s;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.err{background:#991b1b}
+.banner{background:#fee2e2;color:#7f1d1d;border-radius:14px;padding:12px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+.loading{height:4px;background:linear-gradient(90deg,transparent,#14b8a6,transparent);background-size:200% 100%;animation:slide 1s linear infinite;border-radius:4px;margin:0 0 10px}
+@keyframes slide{from{background-position:200% 0}to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- LOGIN -->
+<div id="loginView" class="login hidden">
+  <div class="card">
+    <h2 style="margin-top:0;font-size:20px">Debt &amp; Investment</h2>
+    <p class="mut" style="margin-top:0">Log in to continue.</p>
+    <div class="field"><label for="lemail">Email</label><input id="lemail" type="email" autocomplete="username" inputmode="email"></div>
+    <div class="field"><label for="lpw">Password</label>
+      <div class="pw"><input id="lpw" type="password" autocomplete="current-password"><button type="button" data-act="togglePw">Show</button></div></div>
+    <button class="btn" id="loginBtn" data-act="login">Log in</button>
+    <p class="msg" id="loginMsg"></p>
+    <p class="mut small" style="margin-top:14px">Only people the admin added can log in.</p>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div id="mainView" class="hidden">
+  <header class="top">
+    <div class="grow"><h1>Debt &amp; Investment</h1><p id="whoLine"></p></div>
+    <button class="icon-btn" id="refreshBtn" data-act="refresh" aria-label="Refresh"></button>
+  </header>
+  <main>
+    <div id="loading" class="loading hidden"></div>
+    <div id="banner"></div>
+
+    <!-- HOME -->
+    <section id="tab-home">
+      <div class="stats" id="stats"></div>
+      <h2>People</h2>
+      <div class="cards" id="people"></div>
+      <h2>Businesses</h2>
+      <div class="cards" id="biz"></div>
+      <div id="potsWrap" class="hidden"><h2>Deposit pots</h2><div class="cards" id="pots"></div></div>
+      <div id="fixedWrap" class="hidden"><h2>Fixed-term investments</h2><div class="cards" id="fixed"></div></div>
+      <details class="acc" style="margin-top:18px"><summary>How profit is split</summary><div class="mut small">Profit % for a business = profit received ÷ total invested in it. Each person's share = their invested amount × that %. Shares stay liquid (owed) until paid out or re-invested.</div></details>
+    </section>
+
+    <!-- ACTIVITY -->
+    <section id="tab-activity" class="hidden">
+      <input class="search" id="actSearch" type="search" placeholder="Search name, note or transaction ID">
+      <div class="chips" id="actFilters">
+        <button class="chip on" data-act="filter" data-arg="all">All</button>
+        <button class="chip" data-act="filter" data-arg="in">Money in</button>
+        <button class="chip" data-act="filter" data-arg="profit">Profit</button>
+        <button class="chip" data-act="filter" data-arg="out">Paid out</button>
+      </div>
+      <div class="card" id="actList"></div>
+      <details class="acc" style="margin-top:16px"><summary>Profit history</summary><div id="profitHist"></div></details>
+    </section>
+
+    <!-- MORE -->
+    <section id="tab-more" class="hidden">
+      <details class="acc" open><summary>Change my password</summary><div>
+        <div class="field"><input id="cOld" type="password" placeholder="Current password" autocomplete="current-password"></div>
+        <div class="field"><input id="cNew" type="password" placeholder="New password (min 6 characters)" autocomplete="new-password"></div>
+        <button class="btn" data-act="changePw">Change password</button>
+      </div></details>
+      <details class="acc"><summary>Add a business</summary><div>
+        <div class="field"><input id="bName" placeholder="Business name"></div>
+        <div class="field"><input id="bOwner" placeholder="Owner name (optional)"></div>
+        <button class="btn" data-act="addBiz">Add business</button>
+      </div></details>
+      <details class="acc"><summary>Add a person</summary><div>
+        <div class="field"><input id="sName" placeholder="Name"></div>
+        <div class="field"><input id="sRel" placeholder="Relation — e.g. Son, Wife"></div>
+        <button class="btn" data-act="addStake">Add person</button>
+      </div></details>
+      <div id="adminBox" class="hidden">
+        <details class="acc"><summary>Users (admin only)</summary><div>
+          <div id="userList" style="margin-bottom:12px"></div>
+          <div class="field"><input id="uEmail" type="email" placeholder="Moderator email"></div>
+          <div class="field"><input id="uPw" type="password" placeholder="Password (min 6 characters)" autocomplete="new-password"></div>
+          <button class="btn" data-act="addUser">Add moderator</button>
+        </div></details>
+      </div>
+      <button class="btn danger" style="margin-top:16px" data-act="logout">Log out</button>
+    </section>
+  </main>
+
+  <button class="fab" data-act="new" id="fab"></button>
+  <nav>
+    <button class="on" data-tab="home" data-act="tab" data-arg="home"></button>
+    <button data-tab="activity" data-act="tab" data-arg="activity"></button>
+    <button data-tab="more" data-act="tab" data-arg="more"></button>
+  </nav>
+</div>
+
+<!-- ENTRY SHEET -->
+<div id="sheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="sTitle">
+  <div class="scrim" data-act="closeSheet"></div>
+  <div class="panel">
+    <div class="phead">
+      <button class="icon-btn hidden" id="sBack" data-act="back" aria-label="Back"></button>
+      <h3 id="sTitle">New entry</h3>
+      <button class="icon-btn" data-act="closeSheet" aria-label="Close"></button>
+    </div>
+    <div class="pbody" id="sBody"></div>
+  </div>
+</div>
+<div id="toast" class="toast" role="status"></div>
+</div>
+
+<script>
+(function () {
+'use strict';
+
+/* ---------- config ---------- */
+// The Apps Script web app URL — the JSON API this page talks to.
+var WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzS2ROP-Gd-ORtywi9R72rPdbxCgp70mOkvhkdSA9wAPtZtrBig7zEwWdlekr5kKlOa/exec';
+// 'POST' keeps passwords/tokens out of the URL (needs Code.gs V7 deployed).
+// Set to 'GET' to go back to the old URL style if POST ever misbehaves.
+var TRANSPORT = 'POST';
+
+/* ---------- helpers ---------- */
+var store = {
+  get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+var token = store.get('dit_token') || '';
+var DATA = null, F = null, busy = false, filt = 'all', openPeople = {}, TAB = 'home';
+
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function pad(n) { return n < 10 ? '0' + n : '' + n; }
+function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function prevMonth() { var d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); }
+function tk(n) { return '৳' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 }); }
+function num(v) { var n = parseFloat(String(v).replace(/,/g, '')); return isNaN(n) ? 0 : n; }
+function r2(n) { return Math.round(n * 100) / 100; }
+function fmtMonth(v) { var m = String(v || '').match(/^(\d{4})-(\d{2})$/); if (!m) return v || '—'; var mo = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']; return mo[Number(m[2]) - 1] + ' ' + m[1]; }
+
+var ICON = {
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+  back: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
+  x: '<path d="M18 6L6 18M6 6l12 12"/>',
+  inn: '<path d="M17 7L7 17M17 17H7V7"/>',
+  out: '<path d="M7 17L17 7M7 7h10v10"/>',
+  trend: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
+  undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/>',
+  swap: '<path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',
+  refresh: '<path d="M21 12a9 9 0 11-3-6.7L21 8M21 3v5h-5"/>'
+};
+function ico(n) { return '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[n] + '</svg>'; }
+
+var toastT;
+function toast(m, err) {
+  var t = $('toast'); t.textContent = m; t.className = 'toast show' + (err ? ' err' : '');
+  clearTimeout(toastT); toastT = setTimeout(function () { t.className = 'toast'; }, err ? 5500 : 3200);
+}
+
+/* ---------- network ---------- */
+function call(fn, args) {
+  var url = WEB_APP_URL, opts;
+  if (TRANSPORT === 'GET') {
+    url += '?fn=' + encodeURIComponent(fn) + '&args=' + encodeURIComponent(JSON.stringify(args || []));
+  } else {
+    // text/plain = a "simple" request: no CORS preflight, survives the /exec redirect
+    opts = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args || [] }) };
+  }
+  return fetch(url, opts).then(function (r) { return r.json(); });
+}
+// run(fn, args, ok(result, fullResponse), fail(message))
+function run(fn, args, ok, fail) {
+  var onFail = fail || function (m) { toast(m, true); };
+  call(fn, args).then(function (out) {
+    if (out && out.ok) { if (ok) ok(out.result, out); }
+    else onFail((out && out.error) || 'Something went wrong.');
+  }, function () {
+    onFail('Could not reach the server. Check your connection and try again.');
+  }).catch(function (e) { if (window.console) console.error(e); });
+}
+function expired(m) { return String(m).indexOf('Session expired') >= 0; }
+function toLogin() { token = ''; store.del('dit_token'); DATA = null; closeSheet(); show('login'); $('lemail').value = store.get('dit_email') || ''; }
+function show(v) { $('loginView').classList.toggle('hidden', v !== 'login'); $('mainView').classList.toggle('hidden', v !== 'main'); }
+
+/* ---------- load / render ---------- */
+function setLoading(on) { $('loading').classList.toggle('hidden', !on); $('refreshBtn').classList.toggle('spin', on); }
+function load() {
+  if (!token) { toLogin(); return; }
+  show('main'); setLoading(true);
+  run('getData', [token], function (d) { setLoading(false); applyData(d); }, function (m) {
+    setLoading(false);
+    if (expired(m)) { toLogin(); return; }
+    if (!DATA) $('banner').innerHTML = '<div class="banner"><span>' + esc(m) + '</span><button class="btn sm ghost" data-act="refresh">Retry</button></div>';
+    else toast(m, true);
+  });
+}
+function applyData(d) {
+  DATA = d; show('main'); $('banner').innerHTML = '';
+  $('whoLine').textContent = d.me.email + ' · ' + d.me.role;
+  renderHome(); renderActivity(); renderMore();
+}
+function afterWrite(out, msg) {
+  toast(msg);
+  if (out && out.data) applyData(out.data); else load();
+}
+
+function others() { return DATA.stakeholders.filter(function (s) { return !s.isSelf; }); }
+function names() { return DATA.stakeholders.map(function (s) { return s.name; }); }
+function st(n) { return DATA.stakeholders.filter(function (x) { return x.name === n; })[0]; }
+function bz(n) { return DATA.businesses.filter(function (x) { return x.name === n; })[0]; }
+function bizNames() { return DATA.businesses.map(function (b) { return b.name; }); }
+
+function renderHome() {
+  var d = DATA, o = others();
+  $('stats').innerHTML =
+    '<div class="stat hero"><span>Total debt on me</span><b>' + tk(d.totals.debt) + '</b><span>' + o.length + ' ' + (o.length === 1 ? 'person' : 'people') + '</span></div>' +
+    '<div class="stat"><span>Invested</span><b>' + tk(d.totals.invested) + '</b></div>' +
+    '<div class="stat"><span>Profit received</span><b>' + tk(d.totals.profit) + '</b></div>' +
+    '<div class="stat"><span>My profit share</span><b>' + tk(d.totals.myProfit) + '</b></div>';
+
+  $('people').innerHTML = o.map(function (s) {
+    var idx = DATA.stakeholders.indexOf(s), open = !!openPeople[s.name];
+    return '<div class="card person"><button class="head" data-act="person" data-arg="' + idx + '" aria-expanded="' + open + '">' +
+      '<span class="avatar">' + esc((s.name || '?').charAt(0).toUpperCase()) + '</span>' +
+      '<span class="grow"><b>' + esc(s.name) + '</b> <span class="mut small">' + esc(s.relation) + '</span><br><span class="mut small">Invested ' + tk(s.investedLeft) + ' · Liquid ' + tk(s.liquid) + '</span></span>' +
+      '<span class="owe">' + tk(s.total) + '<small>owed</small></span></button>' +
+      '<div class="pdetail' + (open ? '' : ' hidden') + '">' +
+      '<div class="rowline"><span>Invested (still held)</span><b>' + tk(s.investedLeft) + '</b></div>' +
+      '<div class="rowline"><span>Liquid (savings + profit − paid out)</span><b>' + tk(s.liquid) + '</b></div>' +
+      '<div class="mut small">Savings ' + tk(s.savings) + ' · Profit share ' + tk(s.profit) + ' · Paid out ' + tk(s.payouts) + '</div>' +
+      '<div class="actions">' +
+      '<button class="btn sm" data-act="formFor" data-arg="pay:' + idx + '">Pay</button>' +
+      '<button class="btn sm ghost" data-act="formFor" data-arg="withdraw:' + idx + '">Return investment</button>' +
+      '<button class="btn sm ghost" data-act="formFor" data-arg="money:' + idx + '">Add money</button>' +
+      '</div></div></div>';
+  }).join('') || '<p class="mut">No other people yet. Add one in More.</p>';
+
+  $('biz').innerHTML = d.businesses.map(function (b) {
+    return '<div class="card"><div class="between"><b>' + esc(b.name) + '</b><span class="badge">' + b.pct.toFixed(1) + '% profit</span></div>' +
+      '<div class="rowline"><span>Invested</span><b>' + tk(b.invested) + '</b></div>' +
+      '<div class="rowline"><span>Profit received</span><b>' + tk(b.profit) + '</b></div>' +
+      '<div class="mut small">' + esc(b.owner || '') + (b.startDate ? ' · from ' + esc(b.startDate) : '') + '</div></div>';
+  }).join('') || '<p class="mut">No businesses yet. Add one in More.</p>';
+
+  var pots = d.depositPots || [];
+  $('potsWrap').classList.toggle('hidden', !pots.length);
+  $('pots').innerHTML = pots.map(function (p) {
+    return '<div class="card"><div class="between"><b>' + esc(p.name) + '</b><span class="badge">Total ' + tk(p.total) + '</span></div>' +
+      p.members.map(function (m) { return '<div class="rowline"><span>' + esc(m.name) + '</span><b>' + tk(m.amount) + ' · ' + m.pct.toFixed(1) + '%</b></div>'; }).join('') + '</div>';
+  }).join('');
+
+  var fx = d.fixedTerms || [];
+  $('fixedWrap').classList.toggle('hidden', !fx.length);
+  $('fixed').innerHTML = fx.map(function (f) {
+    var badge = f.status === 'Matured' ? '<span class="badge amber">Matured</span>' : (f.status === 'Closed' ? '<span class="badge">Closed</span>' : '<span class="badge green">Active</span>');
+    return '<div class="card"><div class="between"><b>' + esc(f.stakeholder) + ' · ' + esc(f.business) + '</b>' + badge + '</div>' +
+      '<div class="rowline"><span>Amount</span><b>' + tk(f.amount) + '</b></div>' +
+      '<div class="rowline"><span>Term</span><b>' + f.termMonths + ' months</b></div>' +
+      '<div class="rowline"><span>Matures on</span><b>' + esc(f.maturesOn || '—') + '</b></div>' +
+      '<div class="rowline"><span>Expected profit</span><b>' + (f.fixedProfit ? tk(f.fixedProfit) : '—') + '</b></div></div>';
+  }).join('');
+}
+
+function cat(p) {
+  var x = p.direction;
+  if (x === 'Received from business') return 'profit';
+  if (x === 'Received from stakeholder') return 'in';
+  if (x === 'Out to stakeholder' || x === 'Out to business' || x === 'Investment withdrawn') return 'out';
+  return 'move';
+}
+function title(p) {
+  var x = p.direction;
+  if (x === 'Received from stakeholder') return 'Received from ' + p.party;
+  if (x === 'Received from business') return 'Profit from ' + p.party;
+  if (x === 'Out to stakeholder' || x === 'Out to business') return 'Paid to ' + p.party;
+  if (x === 'Investment withdrawn') return 'Returned to ' + p.party;
+  if (x === 'Savings converted to investment') return 'Savings → investment · ' + p.party;
+  return x + ' · ' + p.party;
+}
+function renderActivity() {
+  var q = $('actSearch').value.trim().toLowerCase();
+  var rows = (DATA.payments || []).map(function (p, i) { return { p: p, i: i }; }).filter(function (r) {
+    if (filt !== 'all' && cat(r.p) !== filt) return false;
+    if (!q) return true;
+    var p = r.p;
+    return (p.party + ' ' + p.business + ' ' + p.note + ' ' + p.txn + ' ' + p.direction + ' ' + p.method).toLowerCase().indexOf(q) >= 0;
+  }).sort(function (a, b) { return a.p.date < b.p.date ? 1 : a.p.date > b.p.date ? -1 : a.i - b.i; });
+  $('actList').innerHTML = rows.length ? rows.map(function (r) {
+    var p = r.p, c = cat(p), icn = c === 'out' ? 'out' : (c === 'move' ? 'swap' : 'inn');
+    var sub = [p.business, p.method, p.note].filter(function (x) { return x && String(x).replace(/[\s—-]+$/, ''); }).map(function (x) { return String(x).replace(/\s*—\s*$/, ''); }).join(' · ');
+    return '<div class="item"><span class="ico ' + c + '">' + ico(icn) + '</span><div class="grow"><b>' + esc(title(p)) + '</b>' +
+      (sub ? '<div class="mut small">' + esc(sub) + '</div>' : '') + (p.txn ? '<span class="txn">' + esc(p.txn) + '</span>' : '') + '</div>' +
+      '<div class="amt ' + (c === 'move' ? '' : (c === 'out' ? 'out' : 'in')) + '">' + (c === 'out' ? '−' : (c === 'move' ? '' : '+')) + tk(p.amount) + '<small>' + esc(p.date) + '</small></div></div>';
+  }).join('') : '<div class="empty">Nothing here yet.</div>';
+
+  var pr = DATA.profits || [];
+  $('profitHist').innerHTML = pr.length ? pr.map(function (p) {
+    return '<div class="item"><div class="grow"><b>' + esc(p.business) + ' · ' + esc(fmtMonth(p.forMonth)) + '</b><div class="mut small">' +
+      esc(p.date) + (p.onAmount ? ' · on ' + tk(p.onAmount) : '') + (p.allocateTo ? ' · all to ' + esc(p.allocateTo) : '') + '</div>' +
+      (p.txn ? '<span class="txn">' + esc(p.txn) + '</span>' : '') + '</div><div class="amt">' + tk(p.amount) + '</div></div>';
+  }).join('') : '<div class="empty">No profit recorded yet.</div>';
+}
+function renderMore() {
+  var admin = DATA.me.role === 'Admin';
+  $('adminBox').classList.toggle('hidden', !admin);
+  if (admin) $('userList').innerHTML = (DATA.users || []).map(function (u) {
+    return '<div class="rowline"><span>' + esc(u.email) + '</span><b>' + esc(u.role) + '</b></div>';
+  }).join('');
+}
+
+/* ---------- entry sheet ---------- */
+var FORMS = {};
+function opts(a) { return a.map(function (x) { return { v: x, l: x }; }); }
+function chips(name, list, sel, multi) {
+  return '<div class="chips">' + list.map(function (o) {
+    var on = multi ? (sel || []).indexOf(o.v) >= 0 : o.v === sel;
+    return '<button type="button" class="chip' + (on ? ' on' : '') + '" data-chip="' + name + '" data-val="' + esc(o.v) + '">' + esc(o.l) + '</button>';
+  }).join('') + '</div>';
+}
+function field(label, inner) { return '<div class="field"><label>' + label + '</label>' + inner + '</div>'; }
+function inp(id, attrs) { return '<input id="f_' + id + '" ' + (attrs || '') + '>'; }
+function more(inner) { return '<details class="more"><summary>More options</summary>' + inner + '</details>'; }
+function amountInp() { return inp('amount', 'class="big" type="number" inputmode="decimal" min="0" step="any" placeholder="0"'); }
+function bizField() {
+  var b = bizNames();
+  if (b.length <= 1) return '<p class="biz-line">Business: <b>' + esc(b[0] || '—') + '</b></p>';
+  if (b.length <= 4) return field('Business', chips('biz', opts(b), F.v.biz));
+  return field('Business', '<select id="f_biz">' + b.map(function (x) { return '<option' + (x === F.v.biz ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>');
+}
+function gv(n) { var el = $('f_' + n); return el ? el.value : (F.v[n] == null ? '' : F.v[n]); }
+function dateNote() { return field('Date', inp('date', 'type="date" value="' + today() + '"')) + field('Note', inp('note', 'placeholder="Optional"')); }
+function txnField() { return field('Transaction ID (proof)', inp('txn', 'placeholder="bKash / bank reference" autocomplete="off"')); }
+function qslot() { return '<div id="quick" class="quick"></div>'; }
+function fillBtn(label, val) { return '<button type="button" class="chip act" data-act="fill" data-arg="' + Math.round(val) + '">' + esc(label) + '</button>'; }
+function splitFor(biz, amt, alloc) {
+  if (alloc) return [{ name: alloc, amt: amt }];
+  var b = bz(biz); if (!b || b.invested <= 0) return [];
+  return DATA.stakeholders.map(function (s) { return { name: s.name, amt: amt * ((s.investedByBiz && s.investedByBiz[biz]) || 0) / b.invested }; })
+    .filter(function (x) { return x.amt > 0.004; });
+}
+function owedAfter(s, amt) {
+  var raw = s.savings + s.profit - s.payouts - amt;
+  return Math.max(0, s.invested - Math.max(0, -raw)) + Math.max(0, raw);
+}
+
+FORMS.money = {
+  title: 'Money received',
+  init: function () { F.v.who = F.v.who || store.get('dit_who') || names()[0]; if (names().indexOf(F.v.who) < 0) F.v.who = names()[0]; F.v.type = F.v.type || 'Invested'; F.v.mod = F.v.mod || 'Open'; F.v.biz = F.v.biz || bizNames()[0]; },
+  build: function () {
+    return field('Who gave the money?', chips('who', opts(names()), F.v.who)) +
+      field('What is it?', chips('type', [{ v: 'Invested', l: 'Invest in business' }, { v: 'Savings', l: 'Keep as savings' }], F.v.type)) +
+      bizField() + field('Amount (৳)', amountInp()) + txnField() +
+      more(dateNote() + '<div id="modBox">' + field('Kind of investment', chips('mod', [{ v: 'Open', l: 'Open-ended' }, { v: 'Fixed', l: 'Fixed term' }], F.v.mod)) +
+        '<div id="fixedBox" class="hidden">' + field('Term (months)', inp('term', 'type="number" inputmode="numeric" min="1" placeholder="e.g. 2"')) +
+        field('Expected profit at maturity (৳)', inp('fprofit', 'type="number" inputmode="decimal" min="0" placeholder="Optional"')) + '</div></div>');
+  },
+  change: function () {
+    var inv = F.v.type === 'Invested';
+    $('modBox').classList.toggle('hidden', !inv);
+    $('fixedBox').classList.toggle('hidden', !(inv && F.v.mod === 'Fixed'));
+  },
+  hint: function () { return F.v.type === 'Invested' ? 'Goes into <b>' + esc(gv('biz')) + '</b> and earns a share of its profit.' : 'Kept as liquid savings — no profit share.'; },
+  label: function () { var a = num(gv('amount')); return a > 0 ? 'Save ' + tk(a) + ' from ' + F.v.who : 'Save'; },
+  validate: function () {
+    if (!F.v.who) return 'Choose who gave the money.';
+    if (!gv('biz')) return 'Choose a business.';
+    if (!(num(gv('amount')) > 0)) return 'Enter an amount.';
+    if (F.v.type === 'Invested' && F.v.mod === 'Fixed' && !(num(gv('term')) > 0)) return 'Enter the term in months (More options).';
+  },
+  request: function () {
+    var fixed = F.v.type === 'Invested' && F.v.mod === 'Fixed', a = num(gv('amount'));
+    store.set('dit_who', F.v.who);
+    return ['addInvestment', [token, { date: gv('date') || today(), business: gv('biz'), stakeholder: F.v.who, type: F.v.type, amount: a, txn: gv('txn'), note: gv('note'), modality: fixed ? 'Fixed' : 'Open', termMonths: fixed ? gv('term') : '', fixedProfit: fixed ? gv('fprofit') : '' }],
+      'Saved ' + tk(a) + ' from ' + F.v.who + '.'];
+  }
+};
+
+FORMS.profit = {
+  title: 'Profit received',
+  init: function () { F.v.biz = F.v.biz || bizNames()[0]; F.v.alloc = F.v.alloc || ''; },
+  build: function () {
+    var b = bz(F.v.biz);
+    return bizField() + field('Profit paid out by the business (৳)', amountInp()) +
+      field('For which month', inp('month', 'type="month" value="' + prevMonth() + '"')) + txnField() +
+      more(dateNote() + field('Invested amount this profit is on (৳)', inp('onamt', 'type="number" inputmode="decimal" min="0" step="any" value="' + r2(b ? b.invested : 0) + '"')) +
+        field('Who gets this profit?', chips('alloc', [{ v: '', l: 'Everyone, by share' }].concat(opts(names())), F.v.alloc)));
+  },
+  change: function (g) { if (g === 'biz' && $('f_onamt')) { var b = bz(F.v.biz); $('f_onamt').value = r2(b ? b.invested : 0); } },
+  hint: function () {
+    var a = num(gv('amount'));
+    if (!(a > 0)) return 'The app splits profit by each person\'s invested share and adds it to what you owe them.';
+    var rows = splitFor(gv('biz'), a, F.v.alloc);
+    if (!rows.length) return 'Nobody has money invested in this business yet.';
+    return (F.v.alloc ? 'All goes to ' : 'Split: ') + rows.map(function (r) { return '<b>' + esc(r.name) + '</b> ' + tk(r.amt); }).join(' · ');
+  },
+  label: function () { var a = num(gv('amount')); return a > 0 ? 'Save ' + tk(a) + ' profit' : 'Save profit'; },
+  validate: function () { if (!gv('biz')) return 'Choose a business.'; if (!(num(gv('amount')) > 0)) return 'Enter the profit amount.'; },
+  request: function () {
+    var a = num(gv('amount'));
+    return ['addProfit', [token, { date: gv('date') || today(), business: gv('biz'), amount: a, txn: gv('txn'), note: gv('note'), forMonth: gv('month'), onAmount: gv('onamt'), allocateTo: F.v.alloc }],
+      'Profit of ' + tk(a) + ' saved.'];
+  }
+};
+
+FORMS.pay = {
+  title: 'I paid someone',
+  init: function () { var o = others().map(function (s) { return s.name; }); if (!F.v.who || o.indexOf(F.v.who) < 0) F.v.who = o[0] || ''; },
+  build: function () {
+    return field('Paid to', chips('who', opts(others().map(function (s) { return s.name; })), F.v.who)) +
+      field('Amount (৳)', amountInp()) + qslot() + txnField() +
+      more(dateNote() + field('Method', inp('method', 'list="methods" placeholder="bKash / Nagad / Bank / Cash"') + '<datalist id="methods"><option>bKash</option><option>Nagad</option><option>Rocket</option><option>Bank</option><option>Cash</option></datalist>'));
+  },
+  quick: function () { var s = st(F.v.who); return s && s.liquid > 0.5 ? fillBtn('All liquid ' + tk(s.liquid), s.liquid) : ''; },
+  hint: function () {
+    var s = st(F.v.who); if (!s) return '';
+    var a = num(gv('amount'));
+    var h = '<b>' + esc(s.name) + '</b> is owed ' + tk(s.total) + ' — liquid ' + tk(s.liquid) + ', invested ' + tk(s.investedLeft) + '.';
+    if (a > 0) {
+      h += '<br>After this payment: ' + tk(owedAfter(s, a)) + ' owed.';
+      if (a > s.total + 0.005) h += '<div class="warn">This is more than ' + esc(s.name) + ' is owed in total.</div>';
+      else if (a > s.liquid + 0.005) h += '<div class="warn">' + tk(a - s.liquid) + ' of this goes beyond liquid, so it reduces the invested amount.</div>';
+    }
+    return h;
+  },
+  label: function () { var a = num(gv('amount')); return a > 0 ? 'Save ' + tk(a) + ' paid to ' + F.v.who : 'Save'; },
+  validate: function () { if (!F.v.who) return 'Choose who you paid.'; if (!(num(gv('amount')) > 0)) return 'Enter an amount.'; },
+  request: function () {
+    var a = num(gv('amount'));
+    return ['addPayment', [token, { date: gv('date') || today(), direction: 'Out to stakeholder', party: F.v.who, business: '', amount: a, txn: gv('txn'), method: gv('method'), note: gv('note') }],
+      'Saved ' + tk(a) + ' paid to ' + F.v.who + '.'];
+  }
+};
+
+FORMS.withdraw = {
+  title: 'Return investment',
+  init: function () { F.v.who = F.v.who || names()[1] || names()[0]; F.v.biz = F.v.biz || bizNames()[0]; },
+  build: function () { return field('Return money to', chips('who', opts(names()), F.v.who)) + bizField() + field('Amount (৳)', amountInp()) + qslot() + txnField() + more(dateNote()); },
+  held: function () { var s = st(F.v.who); return (s && s.investedByBiz && s.investedByBiz[gv('biz')]) || 0; },
+  quick: function () { var h = this.held(); return h > 0.5 ? fillBtn('Everything ' + tk(h), h) : ''; },
+  hint: function () {
+    var h = this.held(), a = num(gv('amount'));
+    var t = '<b>' + esc(F.v.who) + '</b> has ' + tk(h) + ' invested in ' + esc(gv('biz')) + '. Savings and profit are not touched — pay those separately.';
+    if (a > h + 0.005) t += '<div class="warn">More than is invested here.</div>';
+    return t;
+  },
+  label: function () { var a = num(gv('amount')); return a > 0 ? 'Return ' + tk(a) + ' to ' + F.v.who : 'Return investment'; },
+  validate: function () { if (!(num(gv('amount')) > 0)) return 'Enter an amount.'; if (num(gv('amount')) > this.held() + 0.005) return 'That is more than is invested.'; },
+  request: function () {
+    var a = num(gv('amount'));
+    return ['withdrawInvestment', [token, { date: gv('date') || today(), stakeholder: F.v.who, business: gv('biz'), amount: a, txn: gv('txn'), note: gv('note') }], 'Returned ' + tk(a) + ' to ' + F.v.who + '.'];
+  }
+};
+
+FORMS.convert = {
+  title: 'Savings → investment',
+  init: function () { F.v.who = F.v.who || names()[1] || names()[0]; F.v.biz = F.v.biz || bizNames()[0]; },
+  build: function () { return field('Whose savings?', chips('who', opts(names()), F.v.who)) + bizField() + field('Amount to invest (৳)', amountInp()) + qslot() + txnField() + more(dateNote()); },
+  avail: function () { var s = st(F.v.who); return s ? s.savingsAvailable : 0; },
+  quick: function () { var v = this.avail(); return v > 0.5 ? fillBtn('All savings ' + tk(v), v) : ''; },
+  hint: function () {
+    var v = this.avail(), a = num(gv('amount'));
+    var t = 'Available savings for <b>' + esc(F.v.who) + '</b>: ' + tk(v) + '. Savings go down, invested goes up, the total owed stays the same.';
+    if (a > v + 0.005) t += '<div class="warn">More than available savings.</div>';
+    return t;
+  },
+  label: function () { var a = num(gv('amount')); return a > 0 ? 'Invest ' + tk(a) + ' of ' + F.v.who + '\'s savings' : 'Convert savings'; },
+  validate: function () { if (!(num(gv('amount')) > 0)) return 'Enter an amount.'; if (num(gv('amount')) > this.avail() + 0.005) return 'That is more than the available savings.'; },
+  request: function () {
+    var a = num(gv('amount'));
+    return ['convertSavings', [token, { date: gv('date') || today(), stakeholder: F.v.who, business: gv('biz'), amount: a, txn: gv('txn'), note: gv('note') }], 'Converted ' + tk(a) + ' of savings.'];
+  }
+};
+
+FORMS.deposit = {
+  title: 'Deposit to a pot',
+  multi: { who: true },
+  init: function () { F.v.who = F.v.who || []; F.v.biz = F.v.biz || bizNames()[0]; },
+  build: function () {
+    return bizField() + field('Pot name', inp('pot', 'value="Deposit"')) + field('Amount per person (৳)', amountInp()) +
+      field('Who deposits?', chips('who', opts(names()), F.v.who, true)) + more(dateNote());
+  },
+  hint: function () {
+    var a = num(gv('amount')), biz = gv('biz');
+    if (!F.v.who.length) return 'Tick who deposits. Each person\'s deposit comes from their profit in this business first, then from their liquid savings.';
+    return F.v.who.map(function (n) {
+      var s = st(n); if (!s) return '';
+      var pa = (s.profitByBiz && s.profitByBiz[biz]) || 0;
+      var extra = a > 0 ? (pa >= a ? ' — all from profit' : ' — ' + tk(pa) + ' from profit, ' + tk(a - pa) + ' from savings') : '';
+      return '<b>' + esc(n) + '</b>: profit ' + tk(pa) + ', liquid ' + tk(s.liquid) + extra;
+    }).join('<br>');
+  },
+  label: function () { var a = num(gv('amount')), n = F.v.who.length; return a > 0 && n ? 'Deposit ' + tk(a) + ' × ' + n + (n === 1 ? ' person' : ' people') : 'Record deposit'; },
+  validate: function () { if (!F.v.who.length) return 'Tick at least one person.'; if (!(num(gv('amount')) > 0)) return 'Enter an amount.'; },
+  request: function () {
+    return ['addDeposit', [token, { date: gv('date') || today(), business: gv('biz'), pot: gv('pot'), amount: gv('amount'), stakeholders: F.v.who.slice(), note: gv('note') }],
+      function (res) { return 'Deposit recorded. ' + ((res && res.summary) || []).map(function (x) { return x.name + ' ' + tk(x.amount); }).join(', '); }];
+  }
+};
+
+FORMS.other = {
+  title: 'Other record (proof only)',
+  init: function () { F.v.dir = F.v.dir || 'Received from business'; },
+  build: function () {
+    var b = bizNames();
+    return field('What kind?', chips('dir', [{ v: 'Received from business', l: 'Received from a business' }, { v: 'Out to business', l: 'Paid to a business' }, { v: 'Received from stakeholder', l: 'Received from a person' }], F.v.dir)) +
+      field('Person or business', inp('party', 'placeholder="Name"')) +
+      field('Business (if related)', '<select id="f_biz"><option value="">— none —</option>' + b.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('') + '</select>') +
+      field('Amount (৳)', amountInp()) + txnField() + more(dateNote() + field('Method', inp('method', 'list="methods2" placeholder="bKash / Nagad / Bank / Cash"') + '<datalist id="methods2"><option>bKash</option><option>Nagad</option><option>Rocket</option><option>Bank</option><option>Cash</option></datalist>'));
+  },
+  hint: function () { return 'This only adds a proof entry — it does not change what you owe. Investments, profit and payouts have their own entries.'; },
+  label: function () { var a = num(gv('amount')); return a > 0 ? 'Save record of ' + tk(a) : 'Save record'; },
+  validate: function () { if (!(gv('party') || gv('biz'))) return 'Enter a person or business.'; if (!(num(gv('amount')) > 0)) return 'Enter an amount.'; },
+  request: function () {
+    var a = num(gv('amount'));
+    return ['addPayment', [token, { date: gv('date') || today(), direction: F.v.dir, party: gv('party') || gv('biz'), business: gv('biz'), amount: a, txn: gv('txn'), method: gv('method'), note: gv('note') }], 'Record saved.'];
+  }
+};
+
+function openSheet() { $('sheet').classList.remove('hidden'); document.body.classList.add('lock'); }
+function closeSheet() { $('sheet').classList.add('hidden'); document.body.classList.remove('lock'); F = null; busy = false; }
+function tile(kind, icn, cls, t, sub) {
+  return '<button class="tile" data-act="form" data-arg="' + kind + '"><span class="ico ' + cls + '">' + ico(icn) + '</span><span><b>' + t + '</b><small>' + sub + '</small></span></button>';
+}
+function openMenu() {
+  F = null; $('sTitle').textContent = 'New entry'; $('sBack').classList.add('hidden');
+  $('sBody').innerHTML =
+    tile('money', 'inn', 'in', 'Money received', 'Someone gave me money to invest or keep') +
+    tile('profit', 'trend', 'in', 'Profit received', 'A business paid out profit') +
+    tile('pay', 'out', 'out', 'I paid someone', 'Pay a person what I owe them') +
+    tile('withdraw', 'undo', 'out', 'Return investment', 'Give invested money back') +
+    '<details class="more"><summary>More actions</summary>' +
+    tile('convert', 'swap', 'move', 'Savings → investment', 'Move someone\'s savings into a business') +
+    tile('deposit', 'swap', 'move', 'Deposit to a pot', 'Fixed amount per person into a named pot') +
+    tile('other', 'list', 'move', 'Other record (proof only)', 'Log a payment that changes no balances') + '</details>';
+  openSheet();
+}
+function openForm(kind, preset) {
+  if (!DATA) return;
+  var def = FORMS[kind];
+  F = { kind: kind, v: preset || {}, def: def };
+  def.init();
+  $('sTitle').textContent = def.title; $('sBack').classList.remove('hidden');
+  $('sBody').innerHTML = def.build() + '<div id="hint" class="hint"></div><p class="msg" id="ferr"></p><button class="btn" id="saveBtn" data-act="save"></button>';
+  if (def.change) def.change('init');
+  refresh(); openSheet();
+  $('sBody').scrollTop = 0;
+}
+function refresh() {
+  if (!F) return;
+  var def = F.def;
+  $('hint').innerHTML = def.hint ? def.hint() : '';
+  var q = $('quick'); if (q) q.innerHTML = def.quick ? def.quick() : '';
+  $('saveBtn').textContent = def.label ? def.label() : 'Save';
+}
+function submitForm() {
+  if (!F || busy) return;
+  var def = F.def, err = def.validate();
+  if (err) { $('ferr').textContent = err; return; }
+  $('ferr').textContent = '';
+  var req = def.request(); busy = true;
+  var btn = $('saveBtn'); btn.disabled = true; btn.textContent = 'Saving…';
+  run(req[0], req[1], function (res, out) {
+    busy = false; closeSheet();
+    afterWrite(out, typeof req[2] === 'function' ? req[2](res) : req[2]);
+  }, function (m) {
+    busy = false;
+    if (expired(m)) { toLogin(); return; }
+    if (!F) return;
+    btn.disabled = false; refresh(); $('ferr').textContent = m;
+  });
+}
+
+/* ---------- events ---------- */
+var ACT = {
+  login: function () {
+    var email = $('lemail').value.trim(), pw = $('lpw').value, msg = $('loginMsg');
+    if (!email || !pw) { msg.textContent = 'Enter your email and password.'; return; }
+    msg.textContent = ''; var b = $('loginBtn'); b.disabled = true; b.textContent = 'Logging in…';
+    function done() { b.disabled = false; b.textContent = 'Log in'; }
+    run('login', [email, pw], function (r) {
+      done();
+      if (!r.ok) { msg.textContent = r.error; return; }
+      token = r.token; store.set('dit_token', token); store.set('dit_email', email); $('lpw').value = ''; load();
+    }, function (m) { done(); msg.textContent = m; });
+  },
+  togglePw: function (el) { var p = $('lpw'); var t = p.type === 'password'; p.type = t ? 'text' : 'password'; el.textContent = t ? 'Hide' : 'Show'; },
+  logout: function () { if (token) run('logout', [token], function () {}, function () {}); toLogin(); },
+  refresh: function () { load(); },
+  tab: function (el, t) {
+    TAB = t;
+    ['home', 'activity', 'more'].forEach(function (x) { $('tab-' + x).classList.toggle('hidden', x !== t); });
+    [].forEach.call(document.querySelectorAll('nav button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === t); });
+    $('fab').classList.toggle('hidden', t === 'more');
+    window.scrollTo(0, 0);
+  },
+  person: function (el, i) {
+    var s = DATA.stakeholders[Number(i)]; if (!s) return;
+    openPeople[s.name] = !openPeople[s.name];
+    var d = el.parentNode.querySelector('.pdetail'); d.classList.toggle('hidden', !openPeople[s.name]);
+    el.setAttribute('aria-expanded', String(!!openPeople[s.name]));
+  },
+  filter: function (el, f) {
+    filt = f;
+    [].forEach.call($('actFilters').children, function (c) { c.classList.toggle('on', c === el); });
+    renderActivity();
+  },
+  new: function () { if (DATA) openMenu(); },
+  form: function (el, kind) { openForm(kind, {}); },
+  formFor: function (el, arg) { var p = arg.split(':'); var s = DATA.stakeholders[Number(p[1])]; openForm(p[0], { who: s && s.name }); },
+  back: function () { openMenu(); },
+  closeSheet: function () { closeSheet(); },
+  fill: function (el, v) { var a = $('f_amount'); if (a) { a.value = v; refresh(); } },
+  save: function () { submitForm(); },
+  changePw: function () {
+    run('changePassword', [token, $('cOld').value, $('cNew').value], function () { $('cOld').value = ''; $('cNew').value = ''; toast('Password changed.'); }, function (m) { if (expired(m)) toLogin(); else toast(m, true); });
+  },
+  addBiz: function () {
+    var n = $('bName').value.trim(); if (!n) { toast('Enter a business name.', true); return; }
+    run('addBusiness', [token, { name: n, owner: $('bOwner').value.trim() }], function (r, out) { $('bName').value = ''; $('bOwner').value = ''; afterWrite(out, 'Business added.'); }, function (m) { toast(m, true); });
+  },
+  addStake: function () {
+    var n = $('sName').value.trim(); if (!n) { toast('Enter a name.', true); return; }
+    run('addStakeholder', [token, { name: n, relation: $('sRel').value.trim() }], function (r, out) { $('sName').value = ''; $('sRel').value = ''; afterWrite(out, 'Person added.'); }, function (m) { toast(m, true); });
+  },
+  addUser: function () {
+    run('addUser', [token, $('uEmail').value.trim(), $('uPw').value, 'Moderator'], function (r, out) { $('uEmail').value = ''; $('uPw').value = ''; afterWrite(out, 'Moderator added.'); }, function (m) { toast(m, true); });
+  }
+};
+document.addEventListener('click', function (e) {
+  var a = e.target.closest('[data-act]');
+  if (!a || !ACT[a.getAttribute('data-act')]) return;
+  ACT[a.getAttribute('data-act')](a, a.getAttribute('data-arg'));
+});
+$('sBody').addEventListener('click', function (e) {
+  var c = e.target.closest('[data-chip]'); if (!c || !F) return;
+  var g = c.getAttribute('data-chip'), v = c.getAttribute('data-val');
+  if (F.def.multi && F.def.multi[g]) {
+    var arr = F.v[g] || [], i = arr.indexOf(v);
+    if (i >= 0) arr.splice(i, 1); else arr.push(v);
+    F.v[g] = arr; c.classList.toggle('on');
+  } else {
+    F.v[g] = v;
+    [].forEach.call(c.parentNode.children, function (x) { x.classList.toggle('on', x === c); });
+  }
+  if (F.def.change) F.def.change(g);
+  refresh();
+});
+$('sBody').addEventListener('input', refresh);
+$('sBody').addEventListener('change', refresh);
+$('actSearch').addEventListener('input', function () { if (DATA) renderActivity(); });
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && !$('sheet').classList.contains('hidden')) closeSheet();
+  if (e.key === 'Enter' && (e.target.id === 'lpw' || e.target.id === 'lemail')) ACT.login();
+});
+
+/* ---------- start ---------- */
+$('refreshBtn').innerHTML = ico('refresh');
+$('fab').innerHTML = ico('plus') + '<span>New entry</span>';
+$('sBack').innerHTML = ico('back');
+document.querySelector('#sheet .phead .icon-btn:last-child').innerHTML = ico('x');
+[['home', 'home', 'Home'], ['activity', 'list', 'Activity'], ['more', 'user', 'More']].forEach(function (t) {
+  document.querySelector('nav button[data-tab="' + t[0] + '"]').innerHTML = ico(t[1]) + '<span>' + t[2] + '</span>';
+});
+$('lemail').value = store.get('dit_email') || '';
+load();
+})();
+</script>
+</body>
+</html>
