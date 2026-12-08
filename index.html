@@ -177,7 +177,7 @@ input.big{font-size:24px;font-weight:700;padding:14px}
       <div class="cards" id="biz"></div>
       <div id="potsWrap" class="hidden"><h2>Deposit pots</h2><div class="cards" id="pots"></div></div>
       <div id="fixedWrap" class="hidden"><h2>Fixed-term investments</h2><div class="cards" id="fixed"></div></div>
-      <details class="acc" style="margin-top:18px"><summary>How profit is split</summary><div class="mut small">Profit % for a business = profit received ÷ total invested in it. Each person's share = their invested amount × that %. Shares stay liquid (owed) until paid out or re-invested.</div></details>
+      <details class="acc" style="margin-top:18px"><summary>How profit is split</summary><div class="mut small">Profit for a month is split only among the people whose money was invested in that business during that month, in proportion to what each had invested then. Shares stay liquid (owed) until paid out or re-invested.</div></details>
     </section>
 
     <!-- ACTIVITY -->
@@ -219,7 +219,7 @@ input.big{font-size:24px;font-weight:700;padding:14px}
         </div></details>
       </div>
       <button class="btn danger" style="margin-top:16px" data-act="logout">Log out</button>
-      <p class="mut small" style="text-align:center;margin-top:14px">Page version V8.2 · edit &amp; delete records</p>
+      <p class="mut small" style="text-align:center;margin-top:14px">Page version V8.3 · profit by month &amp; full edit</p>
     </section>
   </main>
 
@@ -489,10 +489,31 @@ function dateNote() { return field('Date', inp('date', 'type="date" value="' + t
 function txnField() { return field('Transaction ID (proof)', inp('txn', 'placeholder="bKash / bank reference" autocomplete="off"')); }
 function qslot() { return '<div id="quick" class="quick"></div>'; }
 function fillBtn(label, val) { return '<button type="button" class="chip act" data-act="fill" data-arg="' + Math.round(val) + '">' + esc(label) + '</button>'; }
-function splitFor(biz, amt, alloc) {
+function monthEnd(ym) { var p = String(ym || '').split('-'); if (p.length < 2) return ''; var y = Number(p[0]), m = Number(p[1]); var last = new Date(y, m, 0).getDate(); return y + '-' + pad(m) + '-' + pad(last); }
+// Money invested in a business as of a date (YYYY-MM-DD), per stakeholder:
+// investments + conversions in, withdrawals out. Only rows dated on or
+// before the cutoff count.
+function investedAt(biz, cutoff) {
+  var m = {};
+  (DATA.investments || []).forEach(function (inv) {
+    if (inv.business !== biz) return;
+    if (cutoff && inv.date > cutoff) return;
+    if (inv.type !== 'Invested' && inv.type !== 'Profit Added') return;
+    m[inv.stakeholder] = (m[inv.stakeholder] || 0) + inv.amount;
+  });
+  (DATA.conversions || []).forEach(function (cv) { if (cv.business === biz && (!cutoff || cv.date <= cutoff)) m[cv.stakeholder] = (m[cv.stakeholder] || 0) + cv.amount; });
+  (DATA.withdrawals || []).forEach(function (wd) { if (wd.business === biz && (!cutoff || wd.date <= cutoff)) m[wd.stakeholder] = Math.max(0, (m[wd.stakeholder] || 0) - wd.amount); });
+  return m;
+}
+function asOfTotal(biz, cutoff) { var base = investedAt(biz, cutoff); var t = 0; Object.keys(base).forEach(function (n) { t += base[n]; }); return t; }
+// How a profit splits: only money that was invested as of the profit's
+// month (or date) shares in it, in proportion to what each person had in.
+function splitFor(biz, amt, alloc, cutoff) {
   if (alloc) return [{ name: alloc, amt: amt }];
-  var b = bz(biz); if (!b || b.invested <= 0) return [];
-  return DATA.stakeholders.map(function (s) { return { name: s.name, amt: amt * ((s.investedByBiz && s.investedByBiz[biz]) || 0) / b.invested }; })
+  var base = investedAt(biz, cutoff);
+  var total = 0; Object.keys(base).forEach(function (n) { total += base[n]; });
+  if (total <= 0) return [];
+  return DATA.stakeholders.map(function (s) { return { name: s.name, amt: amt * (base[s.name] || 0) / total }; })
     .filter(function (x) { return x.amt > 0.004; });
 }
 function owedAfter(s, amt) {
@@ -506,7 +527,7 @@ FORMS.money = {
   build: function () {
     return field('Who gave the money?', chips('who', opts(names()), F.v.who)) +
       field('What is it?', chips('type', [{ v: 'Invested', l: 'Invest in business' }, { v: 'Savings', l: 'Keep as savings' }], F.v.type)) +
-      bizField() + field('Amount (৳)', amountInp()) + txnField() +
+      '<div id="bizBox">' + bizField() + '</div>' + field('Amount (৳)', amountInp()) + txnField() +
       more(dateNote() + '<div id="modBox">' + field('Kind of investment', chips('mod', [{ v: 'Open', l: 'Open-ended' }, { v: 'Fixed', l: 'Fixed term' }], F.v.mod)) +
         '<div id="fixedBox" class="hidden">' + field('Term (months)', inp('term', 'type="number" inputmode="numeric" min="1" placeholder="e.g. 2"')) +
         field('Expected profit at maturity (৳)', inp('fprofit', 'type="number" inputmode="decimal" min="0" placeholder="Optional"')) + '</div></div>');
@@ -515,19 +536,20 @@ FORMS.money = {
     var inv = F.v.type === 'Invested';
     $('modBox').classList.toggle('hidden', !inv);
     $('fixedBox').classList.toggle('hidden', !(inv && F.v.mod === 'Fixed'));
+    var bb = $('bizBox'); if (bb) bb.style.display = inv ? '' : 'none';
   },
-  hint: function () { return F.v.type === 'Invested' ? 'Goes into <b>' + esc(gv('biz')) + '</b> and earns a share of its profit.' : 'Kept as liquid savings — no profit share.'; },
+  hint: function () { return F.v.type === 'Invested' ? 'Goes into <b>' + esc(gv('biz')) + '</b> and earns a share of its profit.' : 'Kept as liquid savings — no profit share, no business.'; },
   label: function () { var a = num(gv('amount')); return a > 0 ? 'Save ' + tk(a) + ' from ' + F.v.who : 'Save'; },
   validate: function () {
     if (!F.v.who) return 'Choose who gave the money.';
-    if (!gv('biz')) return 'Choose a business.';
+    if (F.v.type === 'Invested' && !gv('biz')) return 'Choose a business.';
     if (!(num(gv('amount')) > 0)) return 'Enter an amount.';
     if (F.v.type === 'Invested' && F.v.mod === 'Fixed' && !(num(gv('term')) > 0)) return 'Enter the term in months (More options).';
   },
   request: function () {
     var fixed = F.v.type === 'Invested' && F.v.mod === 'Fixed', a = num(gv('amount'));
     store.set('dit_who', F.v.who);
-    return ['addInvestment', [token, { date: gv('date') || today(), business: gv('biz'), stakeholder: F.v.who, type: F.v.type, amount: a, txn: gv('txn'), note: gv('note'), modality: fixed ? 'Fixed' : 'Open', termMonths: fixed ? gv('term') : '', fixedProfit: fixed ? gv('fprofit') : '' }],
+    return ['addInvestment', [token, { date: gv('date') || today(), business: F.v.type === 'Savings' ? '' : gv('biz'), stakeholder: F.v.who, type: F.v.type, amount: a, txn: gv('txn'), note: gv('note'), modality: fixed ? 'Fixed' : 'Open', termMonths: fixed ? gv('term') : '', fixedProfit: fixed ? gv('fprofit') : '' }],
       'Saved ' + tk(a) + ' from ' + F.v.who + '.'];
   }
 };
@@ -535,22 +557,35 @@ FORMS.money = {
 FORMS.profit = {
   title: 'Profit received',
   multi: { reinv: true },
-  init: function () { F.v.biz = F.v.biz || bizNames()[0]; F.v.alloc = F.v.alloc || ''; F.v.reinv = F.v.reinv || []; },
+  init: function () { F.v.biz = F.v.biz || bizNames()[0]; F.v.alloc = F.v.alloc || ''; F.v.reinv = F.v.reinv || []; F.v._onamtAuto = null; },
+  // Keeps the "invested amount this profit is on" box in step with the month
+  // chosen, unless the user typed their own figure into it.
+  syncOnAmt: function () {
+    var el = $('f_onamt'); if (!el) return;
+    var cutoff = gv('month') ? monthEnd(gv('month')) : (gv('date') || today());
+    var tot = r2(asOfTotal(gv('biz'), cutoff));
+    if (el.value === '' || F.v._onamtAuto == null || Math.abs(num(el.value) - F.v._onamtAuto) < 0.005) { el.value = tot; F.v._onamtAuto = tot; }
+  },
   build: function () {
-    var b = bz(F.v.biz);
+    var tot = r2(asOfTotal(F.v.biz, monthEnd(prevMonth())));
+    F.v._onamtAuto = tot;
     return bizField() + field('Profit paid out by the business (৳)', amountInp()) +
       field('For which month', inp('month', 'type="month" value="' + prevMonth() + '"')) + txnField() +
       field('Re-invest a share? <span class="mut small">(tick who — leave empty to keep it as profit owed)</span>', chips('reinv', opts(names()), F.v.reinv, true)) +
-      more(dateNote() + field('Invested amount this profit is on (৳)', inp('onamt', 'type="number" inputmode="decimal" min="0" step="any" value="' + r2(b ? b.invested : 0) + '"')) +
+      more(dateNote() + field('Invested amount this profit is on (৳)', inp('onamt', 'type="number" inputmode="decimal" min="0" step="any" value="' + tot + '"')) +
         field('Who gets this profit?', chips('alloc', [{ v: '', l: 'Everyone, by share' }].concat(opts(names())), F.v.alloc)));
   },
-  change: function (g) { if (g === 'biz' && $('f_onamt')) { var b = bz(F.v.biz); $('f_onamt').value = r2(b ? b.invested : 0); } },
+  change: function (g) { if (g === 'biz') this.syncOnAmt(); },
   hint: function () {
+    this.syncOnAmt();
     var a = num(gv('amount'));
     if (!(a > 0)) return 'The app splits profit by each person\'s invested share and adds it to what you owe them.';
-    var rows = splitFor(gv('biz'), a, F.v.alloc);
-    if (!rows.length) return 'Nobody has money invested in this business yet.';
+    var cutoff = gv('month') ? monthEnd(gv('month')) : (gv('date') || today());
+    var when = gv('month') ? 'end of ' + fmtMonth(gv('month')) : (gv('date') || 'that date');
+    var rows = splitFor(gv('biz'), a, F.v.alloc, cutoff);
+    if (!rows.length) return 'Nobody had money invested in this business by ' + when + '.';
     var t = (F.v.alloc ? 'All goes to ' : 'Split: ') + rows.map(function (r) { return '<b>' + esc(r.name) + '</b> ' + tk(r.amt); }).join(' · ');
+    t += '<br><span class="mut">Only money invested by ' + when + ' counts.</span>';
     if (F.v.reinv.length) {
       var ri = F.v.reinv.map(function (n) { var r = rows.filter(function (x) { return x.name === n; })[0]; return { n: n, a: r ? Math.round(r.amt) : 0 }; });
       t += '<br>Re-invested into ' + esc(gv('biz')) + ': ' + ri.map(function (x) { return '<b>' + esc(x.n) + '</b> ' + (x.a > 0 ? tk(x.a) : 'nothing (no share)'); }).join(' · ') + '. The rest stays as profit owed.';
@@ -729,24 +764,50 @@ function linkedDesc(p) {
 FORMS.edit = {
   title: 'Edit record',
   init: function () {
-    var p = F.v.pay;
+    var p = F.v.pay, ex = p.extra || {};
     F.v.row = p.row;
     F.v.dir = p.direction;
     F.v.party = p.party;
     F.v.biz = p.business || '';
+    F.v.extra = ex;
+    F.v.type = ex.type || 'Invested';
+    F.v.mod = ex.modality || 'Open';
+    F.v.alloc = ex.allocateTo || '';
   },
   build: function () {
-    var p = F.v.pay, isProfit = p.direction === 'Received from business';
+    var p = F.v.pay, ex = F.v.extra;
+    var isProfit = p.direction === 'Received from business';
+    var isInv = p.direction === 'Received from stakeholder';
+    var isDep = p.direction.indexOf('Deposit to ') === 0;
     var h = '';
     if (!isProfit) h += field('Person', inp('party', 'value="' + esc(p.party) + '"'));
     var b = bizNames();
-    h += field('Business', '<select id="f_biz"><option value="">— none —</option>' + b.map(function (x) { return '<option' + (x === p.business ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>');
+    h += '<div id="bizBox">' + field('Business', '<select id="f_biz"><option value="">— none —</option>' + b.map(function (x) { return '<option' + (x === p.business ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>') + '</div>';
+    if (isInv) {
+      h += field('What is it?', chips('type', [{ v: 'Invested', l: 'Invest in business' }, { v: 'Savings', l: 'Keep as savings' }], F.v.type));
+      h += '<div id="modBox">' + field('Kind of investment', chips('mod', [{ v: 'Open', l: 'Open-ended' }, { v: 'Fixed', l: 'Fixed term' }], F.v.mod)) +
+        '<div id="fixedBox">' + field('Term (months)', inp('term', 'type="number" inputmode="numeric" min="1" value="' + (ex.termMonths || '') + '"')) +
+        field('Expected profit at maturity (৳)', inp('fprofit', 'type="number" inputmode="decimal" min="0" value="' + (ex.fixedProfit || '') + '"')) + '</div></div>';
+    }
+    if (isProfit) {
+      h += field('For which month', inp('fmonth', 'type="month" value="' + esc(ex.forMonth || '') + '"'));
+      h += field('Invested amount this profit is on (৳)', inp('onamt', 'type="number" inputmode="decimal" min="0" step="any" value="' + (ex.onAmount || '') + '"'));
+      h += field('Who gets this profit?', chips('alloc', [{ v: '', l: 'Everyone, by share' }].concat(opts(names())), F.v.alloc));
+    }
+    if (isDep) h += field('Pot name', inp('pot', 'value="' + esc(ex.pot || '') + '"'));
     h += field('Amount (৳)', inp('amount', 'class="big" type="number" inputmode="decimal" min="0" step="any" value="' + p.amount + '"'));
     h += field('Date', inp('date', 'type="date" value="' + esc(p.date) + '"'));
     h += field('Transaction ID (proof)', inp('txn', 'value="' + esc(p.txn || '') + '" autocomplete="off"'));
     h += field('Method', inp('method', 'value="' + esc(p.method || '') + '" placeholder="bKash / Nagad / Bank / Cash"'));
     h += field('Note', inp('note', 'value="' + esc(p.note || '') + '" placeholder="Optional"'));
     return h;
+  },
+  change: function () {
+    var isInv = F.v.dir === 'Received from stakeholder';
+    var inv = !isInv || F.v.type === 'Invested';
+    var bb = $('bizBox'); if (bb) bb.style.display = inv ? '' : 'none';
+    var mb = $('modBox'); if (mb) mb.classList.toggle('hidden', !inv);
+    var fb = $('fixedBox'); if (fb) fb.classList.toggle('hidden', !(inv && F.v.mod === 'Fixed'));
   },
   hint: function () {
     var p = F.v.pay, t = linkedDesc(p);
@@ -760,12 +821,20 @@ FORMS.edit = {
   validate: function () {
     if (!(num(gv('amount')) > 0)) return 'Enter an amount above 0.';
     var needsBiz = ['Received from stakeholder', 'Received from business', 'Profit re-invested', 'Savings converted to investment', 'Investment withdrawn'].indexOf(F.v.dir) >= 0 || F.v.dir.indexOf('Deposit to ') === 0;
+    if (F.v.dir === 'Received from stakeholder' && F.v.type === 'Savings') needsBiz = false;
     if (needsBiz && !gv('biz')) return 'Choose a business.';
     if (F.v.dir !== 'Received from business' && !gv('party').trim()) return 'Enter a person.';
+    if (F.v.dir === 'Received from stakeholder' && F.v.type === 'Invested' && F.v.mod === 'Fixed' && !(num(gv('term')) > 0)) return 'Enter the term in months.';
   },
   request: function () {
     var isProfit = F.v.dir === 'Received from business';
-    return ['editRecord', [token, F.v.row, { date: gv('date'), amount: gv('amount'), txn: gv('txn'), method: gv('method'), note: gv('note'), party: isProfit ? gv('biz') : gv('party'), business: gv('biz') }], 'Record updated.'];
+    var isInv = F.v.dir === 'Received from stakeholder';
+    var isDep = F.v.dir.indexOf('Deposit to ') === 0;
+    var d = { date: gv('date'), amount: gv('amount'), txn: gv('txn'), method: gv('method'), note: gv('note'), party: isProfit ? gv('biz') : gv('party'), business: (isInv && F.v.type === 'Savings') ? '' : gv('biz') };
+    if (isInv) { d.type = F.v.type; d.modality = F.v.mod; d.termMonths = gv('term'); d.fixedProfit = gv('fprofit'); }
+    if (isProfit) { d.forMonth = gv('fmonth'); d.onAmount = gv('onamt'); d.allocateTo = F.v.alloc; }
+    if (isDep) { d.pot = gv('pot'); }
+    return ['editRecord', [token, F.v.row, d], 'Record updated.'];
   }
 };
 
