@@ -14,6 +14,7 @@ body{margin:0;font:15px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-seri
 body.lock{overflow:hidden}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
 .hidden{display:none!important}
+body.viewer .wonly{display:none!important}
 .app{max-width:960px;margin:0 auto;min-height:100vh}
 .ic{width:20px;height:20px;flex:none}
 .mut{color:var(--mut)} .small{font-size:12.5px}
@@ -240,13 +241,13 @@ input.big{font-size:24px;font-weight:700;padding:14px}
         <div class="field"><input id="cNew" type="password" placeholder="New password (min 6 characters)" autocomplete="new-password"></div>
         <button class="btn" data-act="changePw">Change password</button>
       </div></details>
-      <details class="acc"><summary>Add a business</summary><div>
+      <details class="acc wonly"><summary>Add a business</summary><div>
         <div class="field"><input id="bName" placeholder="Business name"></div>
         <div class="field"><input id="bOwner" placeholder="Owner name (optional)"></div>
         <div class="field"><label for="bStart">Started on</label><input id="bStart" type="date"></div>
         <button class="btn" data-act="addBiz">Add business</button>
       </div></details>
-      <details class="acc"><summary>Add a person</summary><div>
+      <details class="acc wonly"><summary>Add a person</summary><div>
         <div class="field"><input id="sName" placeholder="Name"></div>
         <div class="field"><input id="sRel" placeholder="Relation — e.g. Son, Wife"></div>
         <button class="btn" data-act="addStake">Add person</button>
@@ -257,14 +258,19 @@ input.big{font-size:24px;font-weight:700;padding:14px}
           <div class="field"><input id="uEmail" type="email" placeholder="Moderator email"></div>
           <div class="field"><input id="uPw" type="password" placeholder="Password (min 6 characters)" autocomplete="new-password"></div>
           <button class="btn" data-act="addUser">Add moderator</button>
+          <p class="mut small" style="margin:16px 0 8px">Viewer — read-only. Pick the stakeholder, give them an email and password. They can see everything but cannot add, edit or remove anything.</p>
+          <div class="field"><label for="vWho">For stakeholder</label><select id="vWho"></select></div>
+          <div class="field"><input id="vEmail" type="email" placeholder="Viewer email"></div>
+          <div class="field"><input id="vPw" type="password" placeholder="Password (min 6 characters)" autocomplete="new-password"></div>
+          <button class="btn" data-act="addViewer">Add viewer</button>
         </div></details>
       </div>
       <button class="btn danger" style="margin-top:16px" data-act="logout">Log out</button>
-      <p class="mut small" style="text-align:center;margin-top:14px">Page version V9.5 · statement tints + loading skeleton + favicon</p>
+      <p class="mut small" style="text-align:center;margin-top:14px">Page version V9.6 · read-only Viewer role</p>
     </section>
   </main>
 
-  <button class="fab" data-act="new" id="fab"></button>
+  <button class="fab wonly" data-act="new" id="fab"></button>
   <nav>
     <button class="on" data-tab="home" data-act="tab" data-arg="home"></button>
     <button data-tab="activity" data-act="tab" data-arg="activity"></button>
@@ -402,6 +408,7 @@ function load() {
 function applyData(d) {
   DATA = d; show('main'); $('banner').innerHTML = '';
   $('whoLine').textContent = d.me.email + ' · ' + d.me.role;
+  document.body.classList.toggle('viewer', d.me.role === 'Viewer');
   renderHome(); renderActivity(); renderMore();
   // Business performance comes from its own call; if the deployed Code.gs
   // does not have it yet, the section simply stays hidden.
@@ -492,9 +499,9 @@ function personCard(s) {
     '<div class="mut small">Savings ' + tk(s.savings) + ' · Profit share ' + tk(s.profit) + ' · Paid out ' + tk(s.payouts) + '</div>' +
     extra +
     '<div class="actions">' +
-    '<button class="btn sm" data-act="formFor" data-arg="pay:' + idx + '">Pay</button>' +
-    '<button class="btn sm ghost" data-act="formFor" data-arg="withdraw:' + idx + '">Return investment</button>' +
-    '<button class="btn sm ghost" data-act="formFor" data-arg="money:' + idx + '">Add money</button>' +
+    '<button class="btn sm wonly" data-act="formFor" data-arg="pay:' + idx + '">Pay</button>' +
+    '<button class="btn sm ghost wonly" data-act="formFor" data-arg="withdraw:' + idx + '">Return investment</button>' +
+    '<button class="btn sm ghost wonly" data-act="formFor" data-arg="money:' + idx + '">Add money</button>' +
     '<button class="btn sm ghost" data-act="statement" data-arg="' + idx + '">' + (openStmt[s.name] ? 'Hide statement' : 'Statement') + '</button>' +
     '</div>' +
     '<div class="stmt' + (openStmt[s.name] ? '' : ' hidden') + '">' + (openStmt[s.name] ? statementHTML(s) : '') + '</div>' +
@@ -647,8 +654,8 @@ function renderActivity() {
     return '<div class="item"><div class="item-main"><span class="ico ' + c + '">' + ico(icn) + '</span><div class="grow"><b>' + esc(title(p)) + '</b>' +
       (sub ? '<div class="mut small">' + esc(sub) + '</div>' : '') + (p.txn ? '<span class="txn">' + esc(p.txn) + '</span>' : '') + '</div>' +
       '<div class="amt ' + (c === 'move' ? '' : (c === 'out' ? 'out' : 'in')) + '">' + (c === 'out' ? '−' : (c === 'move' ? '' : '+')) + tk(p.amount) + '<small>' + esc(p.date) + '</small></div></div>' +
-      '<div class="item-actions"><button class="btn sm ghost" data-act="editRec" data-arg="' + p.row + '">Edit</button>' +
-      '<button class="btn sm danger" data-act="delRec" data-arg="' + p.row + '">Delete</button></div></div>';
+      '<div class="item-actions"><button class="btn sm ghost wonly" data-act="editRec" data-arg="' + p.row + '">Edit</button>' +
+      '<button class="btn sm danger wonly" data-act="delRec" data-arg="' + p.row + '">Delete</button></div></div>';
   }).join('') : '<div class="empty">Nothing here yet.</div>';
 
   var pr = DATA.profits || [];
@@ -661,9 +668,16 @@ function renderActivity() {
 function renderMore() {
   var admin = DATA.me.role === 'Admin';
   $('adminBox').classList.toggle('hidden', !admin);
-  if (admin) $('userList').innerHTML = (DATA.users || []).map(function (u) {
-    return '<div class="rowline"><span>' + esc(u.email) + '</span><b>' + esc(u.role) + '</b></div>';
-  }).join('');
+  if (admin) {
+    $('userList').innerHTML = (DATA.users || []).map(function (u) {
+      var who = u.for ? esc(u.for) + ' · ' : '';
+      var rem = String(u.email).toLowerCase() !== String(DATA.me.email).toLowerCase()
+        ? ' <button class="btn sm danger" data-act="delUser" data-arg="' + esc(u.email) + '">Remove</button>' : '';
+      return '<div class="rowline"><span>' + who + esc(u.email) + '</span><span><b>' + esc(u.role) + '</b>' + rem + '</span></div>';
+    }).join('');
+    var vw = $('vWho');
+    if (vw) vw.innerHTML = names().map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('');
+  }
 }
 
 /* ---------- entry sheet ---------- */
@@ -1213,6 +1227,16 @@ var ACT = {
   },
   addUser: function () {
     run('addUser', [token, $('uEmail').value.trim(), $('uPw').value, 'Moderator'], function (r, out) { $('uEmail').value = ''; $('uPw').value = ''; afterWrite(out, 'Moderator added.'); }, function (m) { toast(m, true); });
+  },
+  addViewer: function () {
+    var em = $('vEmail').value.trim(), pw = $('vPw').value, who = $('vWho').value;
+    if (!em || !pw) { toast('Give an email and a password.', true); return; }
+    run('addUser', [token, em, pw, 'Viewer', who], function (r, out) { $('vEmail').value = ''; $('vPw').value = ''; afterWrite(out, 'Viewer added. ' + who + ' can now log in and look, but cannot change anything.'); }, function (m) { toast(m, true); });
+  },
+  delUser: function (el, arg) {
+    openConfirm('Remove this user?', '<p><b>' + esc(arg) + '</b></p><p class="mut">Their login stops working at once.</p>', function () {
+      run('removeUser', [token, arg], function (r, out) { afterWrite(out, 'User removed.'); }, function (m) { toast(m, true); });
+    });
   }
 };
 document.addEventListener('click', function (e) {
