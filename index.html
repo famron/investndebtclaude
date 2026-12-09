@@ -65,13 +65,14 @@ body.viewer .wonly{display:none!important}
 .icon-btn{width:40px;height:40px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center}
 .top .icon-btn{background:rgba(255,255,255,.18);color:#fff}
 /* brand mark — the same bars as the favicon, no box around it */
-.brand-ic{width:44px;height:44px;flex:none;color:#0f766e}
-.brand-ic.sm{width:34px;height:34px;color:#fff}
+.brand-ic{width:48px;height:48px;flex:none;color:#0f766e}
+.brand-ic.sm{width:36px;height:36px;color:#fff}
+body.is-loading .top .brand-ic,body.is-loading .top .grow{display:none}
 .top .icon-btn.spin .ic{animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 main{padding:14px 12px calc(150px + env(safe-area-inset-bottom))}
-h2{font-size:15px;margin:22px 4px 9px;color:var(--deep)}
+h2{font-size:15px;margin:0 4px 9px;padding-top:22px;color:var(--deep)}
 h2:first-child{margin-top:4px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px;box-shadow:var(--shadow)}
 .cards{display:grid;gap:12px}
@@ -114,9 +115,9 @@ h2:first-child{margin-top:4px}
 .ctext{fill:#5f716e}
 .cmark{fill:#0f766e;font-weight:700;paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round}
 .cmark-in{fill:#fff;font-weight:700}
-.perf-card{cursor:pointer}
+.biz-card{cursor:pointer}
 .pchev{width:8px;height:8px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg);transition:transform .2s;flex:none}
-.perf-card.open .pchev{transform:rotate(-135deg)}
+.biz-card.open .pchev{transform:rotate(-135deg)}
 .chart circle[data-act]{cursor:pointer}
 .badge.amber{background:#fef3c7;color:var(--amber)} .badge.green{background:#dcfce7;color:var(--green)}
 .between{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
@@ -203,7 +204,6 @@ input.big{font-size:24px;font-weight:700;padding:14px}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .toast.err{background:#991b1b}
 .banner{background:#fee2e2;color:#7f1d1d;border-radius:14px;padding:12px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;justify-content:space-between}
-.loading{height:4px;background:linear-gradient(90deg,transparent,#14b8a6,transparent);background-size:200% 100%;animation:slide 1s linear infinite;border-radius:4px;margin:0 0 10px}
 /* skeleton placeholders, shaped like the home tab, shown while data loads */
 .sk{position:relative;overflow:hidden;background:#e3ebe8;border-radius:16px}
 .sk::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent);transform:translateX(-100%);animation:shim 1.3s infinite}
@@ -211,8 +211,8 @@ input.big{font-size:24px;font-weight:700;padding:14px}
 .sk-row{display:flex;gap:10px}
 .sk-row .sk{flex:1;height:66px}
 .sk-h2{height:18px;width:110px;margin:22px 4px 9px;border-radius:8px}
-.sk-person{height:70px;margin-bottom:12px}
-@keyframes slide{from{background-position:200% 0}to{background-position:-200% 0}}
+.sk-person{height:70px}
+.sk-biz{height:112px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -224,7 +224,7 @@ input.big{font-size:24px;font-weight:700;padding:14px}
   <div class="card">
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
       <svg class="brand-ic" viewBox="12 12 40 40" aria-hidden="true"><rect x="14" y="34" width="9" height="16" rx="2" fill="currentColor"/><rect x="28" y="24" width="9" height="26" rx="2" fill="currentColor"/><rect x="42" y="14" width="9" height="36" rx="2" fill="currentColor"/></svg>
-      <div class="grow"><h2 style="margin:0;font-size:20px">Debt &amp; Investment</h2>
+      <div class="grow"><h2 style="margin:0;padding-top:0;font-size:20px">Debt &amp; Investment</h2>
       <p class="mut" style="margin:2px 0 0">Log in to continue.</p></div>
       <button class="icon-btn" id="themeBtnLogin" data-act="theme" aria-label="Switch light / dark mode" style="color:var(--mut)"></button>
     </div>
@@ -246,7 +246,6 @@ input.big{font-size:24px;font-weight:700;padding:14px}
     <button class="icon-btn" id="refreshBtn" data-act="refresh" aria-label="Refresh"></button>
   </header>
   <main>
-    <div id="loading" class="loading hidden"></div>
     <div id="banner"></div>
 
     <!-- HOME -->
@@ -254,12 +253,9 @@ input.big{font-size:24px;font-weight:700;padding:14px}
       <div id="skeleton" class="hidden">
         <div class="sk-row"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
         <div class="sk sk-h2"></div>
-        <div class="sk sk-person"></div>
-        <div class="sk sk-person"></div>
-        <div class="sk sk-person"></div>
+        <div class="cards"><div class="sk sk-person"></div><div class="sk sk-person"></div><div class="sk sk-person"></div><div class="sk sk-person"></div></div>
         <div class="sk sk-h2"></div>
-        <div class="sk sk-person"></div>
-        <div class="sk sk-person"></div>
+        <div class="cards"><div class="sk sk-biz"></div><div class="sk sk-biz"></div></div>
       </div>
       <div id="homeContent">
       <div class="stats" id="stats"></div>
@@ -267,8 +263,7 @@ input.big{font-size:24px;font-weight:700;padding:14px}
       <div class="cards" id="people"></div>
       <h2>Businesses</h2>
       <div class="cards" id="biz"></div>
-      <div id="perfWrap" class="hidden"><h2>Business performance</h2><div class="cards" id="perf"></div>
-      <p class="mut small" style="margin:8px 4px 0">Return % = profit received that month ÷ money invested in the business at the end of that month. Months with no profit recorded are skipped. Tap a point on the chart to see that month.</p></div>
+      <p class="mut small" style="margin:8px 4px 0">Return % = profit received that month ÷ the capital that profit was earned on. Months with no profit recorded are skipped. Open a business card, tap Business performance, then tap a point on the chart to see that month.</p>
       <div id="potsWrap" class="hidden"><h2>Deposit pots</h2><div class="cards" id="pots"></div></div>
       <div id="fixedWrap" class="hidden"><h2>Fixed-term investments</h2><div class="cards" id="fixed"></div></div>
       <details class="acc" style="margin-top:18px"><summary>How profit is split</summary><div class="mut small">Profit for a month is split only among the people whose money was invested in that business during that month, in proportion to what each had invested then. Shares stay liquid (owed) until paid out or re-invested.</div></details>
@@ -320,7 +315,7 @@ input.big{font-size:24px;font-weight:700;padding:14px}
         </div></details>
       </div>
       <button class="btn danger" style="margin-top:16px" data-act="logout">Log out</button>
-      <p class="mut small" style="text-align:center;margin-top:14px">Page version V10.0 · OnAmount %, per-lot bars, collapsible business cards, chart animation</p>
+      <p class="mut small" style="text-align:center;margin-top:14px">Page version V10.3 · login title no longer pushed down, logo sits on the title + subtitle lines</p>
     </section>
   </main>
 
@@ -450,7 +445,7 @@ function toLogin() { token = ''; store.del('dit_token'); DATA = null; closeSheet
 function show(v) { $('loginView').classList.toggle('hidden', v !== 'login'); $('mainView').classList.toggle('hidden', v !== 'main'); }
 
 /* ---------- load / render ---------- */
-function setLoading(on) { $('loading').classList.toggle('hidden', !on); $('refreshBtn').classList.toggle('spin', on); $('skeleton').classList.toggle('hidden', !on); $('homeContent').classList.toggle('hidden', on); }
+function setLoading(on) { document.body.classList.toggle('is-loading', on); $('refreshBtn').classList.toggle('spin', on); $('skeleton').classList.toggle('hidden', !on); $('homeContent').classList.toggle('hidden', on); }
 /* theme: light / dark, remembered; the button shows the moon in light mode, the sun in dark mode */
 function applyTheme(t) {
   document.documentElement.setAttribute('data-theme', t);
@@ -474,8 +469,8 @@ function applyData(d) {
   document.body.classList.toggle('viewer', d.me.role === 'Viewer');
   renderHome(); renderActivity(); renderMore();
   // Business performance comes from its own call; if the deployed Code.gs
-  // does not have it yet, the section simply stays hidden.
-  run('getBusinessReturns', [token], function (r) { PERF = r; renderPerf(); }, function () { $('perfWrap').classList.add('hidden'); });
+  // does not have it yet, the business cards simply show no performance.
+  run('getBusinessReturns', [token], function (r) { PERF = r; perfLoaded = true; renderBiz(); }, function () { perfLoaded = true; renderBiz(); });
 }
 function afterWrite(out, msg) {
   toast(msg);
@@ -585,12 +580,7 @@ function renderHome() {
   var list = me ? [me].concat(o) : o;
   $('people').innerHTML = list.map(personCard).join('') || '<p class="mut">No people yet. Add one in More.</p>';
 
-  $('biz').innerHTML = d.businesses.map(function (b) {
-    return '<div class="card"><div class="between"><b>' + esc(b.name) + '</b><span class="badge">' + b.pct.toFixed(1) + '% profit</span></div>' +
-      '<div class="rowline"><span>Invested</span><b>' + tk(b.invested) + '</b></div>' +
-      '<div class="rowline"><span>Profit received</span><b>' + tk(b.profit) + '</b></div>' +
-      '<div class="mut small">' + esc(b.owner || '') + (b.startDate ? ' · from ' + esc(fmtDate(b.startDate)) : '') + '</div></div>';
-  }).join('') || '<p class="mut">No businesses yet. Add one in More.</p>';
+  renderBiz();
 
   var pots = d.depositPots || [];
   $('potsWrap').classList.toggle('hidden', !pots.length);
@@ -633,7 +623,7 @@ function pct1(n) { var s = (Math.round(n * 10) / 10).toFixed(1); return s.replac
 function perfChartSVG(b, sel, bi, animate) {
   var ms = b.months || [];
   if (!ms.length) return '';
-  var W = 340, H = 150, L = 36, R = 8, T = 12, B = 24;
+  var W = 340, H = 150, L = 36, R = 8, T = 22, B = 24;
   var pw = W - L - R, ph = H - T - B, base = T + ph;
   var max = 0, min = Infinity; ms.forEach(function (m) { if (m.pct > max) max = m.pct; if (m.pct < min) min = m.pct; });
   var yMax = max <= 0 ? 1 : max <= 2.5 ? 2.5 : max <= 5 ? 5 : max <= 10 ? 10 : max <= 25 ? 25 : Math.ceil(max / 25) * 25;
@@ -661,12 +651,11 @@ function perfChartSVG(b, sel, bi, animate) {
       var s = i === sel;
       var isMM = m.pct === max || m.pct === min;
       var lab = isMM ? pct2(m.pct) : pct1(m.pct);
-      var above = topY > T + 16;
       var h = r1(base - topY);
       var anim = animate ? '<animate attributeName="y" from="' + base + '" to="' + topY + '" dur="0.7s" begin="' + (i * 0.08).toFixed(2) + 's" fill="freeze"/><animate attributeName="height" from="0" to="' + h + '" dur="0.7s" begin="' + (i * 0.08).toFixed(2) + 's" fill="freeze"/>' : '';
       var labAnim = animate ? '<animate attributeName="opacity" from="0" to="1" dur="0.4s" begin="0.6s" fill="freeze"/>' : '';
       return '<rect data-act="perfPoint" data-arg="' + bi + ':' + i + '" x="' + r1(pts[i].x - bw / 2) + '" y="' + topY + '" width="' + r1(bw) + '" height="' + h + '" rx="3" fill="' + (s ? '#0f766e' : '#0d9488') + '">' + anim + '</rect>' +
-        '<text class="' + (above ? 'cmark' : 'cmark-in') + '" x="' + pts[i].x + '" y="' + (above ? topY - 6 : topY + 15) + '" font-size="' + fs + '" text-anchor="middle">' + lab + labAnim + '</text>';
+        '<text class="cmark" x="' + pts[i].x + '" y="' + (topY - 6) + '" font-size="' + fs + '" text-anchor="middle">' + lab + labAnim + '</text>';
     }).join('');
     return svgOpen + grid + labels + bars + '</svg>';
   }
@@ -716,7 +705,7 @@ function perfChartSVG(b, sel, bi, animate) {
 function perfLotsSVG(b, sel, bi, animate) {
   var lots = b.lots || [];
   if (!lots.length) return '';
-  var W = 340, H = 150, L = 36, R = 8, T = 12, B = 24;
+  var W = 340, H = 150, L = 36, R = 8, T = 22, B = 24;
   var pw = W - L - R, ph = H - T - B, base = T + ph;
   var max = 0; lots.forEach(function (l) { if (l.pct > max) max = l.pct; });
   var yMax = max <= 0 ? 1 : max <= 2.5 ? 2.5 : max <= 5 ? 5 : max <= 10 ? 10 : max <= 25 ? 25 : Math.ceil(max / 25) * 25;
@@ -732,7 +721,6 @@ function perfLotsSVG(b, sel, bi, animate) {
     var topY = r1(y(l.pct));
     var h = r1(base - topY);
     var s = i === sel;
-    var above = topY > T + 16;
     var anim = animate ? '<animate attributeName="y" from="' + base + '" to="' + topY + '" dur="0.7s" begin="' + (i * 0.08).toFixed(2) + 's" fill="freeze"/><animate attributeName="height" from="0" to="' + h + '" dur="0.7s" begin="' + (i * 0.08).toFixed(2) + 's" fill="freeze"/>' : '';
     var labAnim = animate ? '<animate attributeName="opacity" from="0" to="1" dur="0.4s" begin="0.6s" fill="freeze"/>' : '';
     var vtext = '';
@@ -740,7 +728,7 @@ function perfLotsSVG(b, sel, bi, animate) {
       vtext = '<text class="cmark-in" transform="rotate(-90 ' + cx + ' ' + r1(topY + h / 2) + ')" x="' + cx + '" y="' + r1(topY + h / 2) + '" font-size="9.5" text-anchor="middle">Projected' + labAnim + '</text>';
     }
     return '<rect data-act="perfPoint" data-arg="' + bi + ':' + i + '" x="' + r1(cx - bw / 2) + '" y="' + topY + '" width="' + r1(bw) + '" height="' + h + '" rx="3" fill="' + (s ? '#0f766e' : '#0d9488') + '">' + anim + '</rect>' +
-      '<text class="' + (above ? 'cmark' : 'cmark-in') + '" x="' + cx + '" y="' + (above ? topY - 6 : topY + 15) + '" font-size="9.5" text-anchor="middle">' + pct2(l.pct) + labAnim + '</text>' + vtext;
+      '<text class="cmark" x="' + cx + '" y="' + (topY - 6) + '" font-size="9.5" text-anchor="middle">' + pct2(l.pct) + labAnim + '</text>' + vtext;
   }).join('');
   var xlabels = lots.map(function (l, i) {
     var cx = r1(L + slot * (i + 0.5));
@@ -749,60 +737,80 @@ function perfLotsSVG(b, sel, bi, animate) {
   return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Return % per lot for ' + esc(b.name) + '">' +
     grid + xlabels + bars + '</svg>';
 }
-// Business cards are collapsed to a basic summary (name, average return,
-// invested now, total profit received). Tapping a card opens it: the chart
-// and the detail rows appear, and the chart animates as it opens.
-var openBiz = {}, bizAnim = {};
-function renderPerf() {
-  var wrap = $('perfWrap'); if (!wrap) return;
-  var bs = (PERF && PERF.businesses) || [];
-  if (!bs.length) { wrap.classList.add('hidden'); return; }
-  wrap.classList.remove('hidden');
-  $('perf').innerHTML = bs.map(function (b, bi) {
-    var lotBased = !!b.lotBased && (b.lots || []).length > 0;
-    var items = lotBased ? b.lots : (b.months || []);
-    var avgTxt = lotBased
-      ? pct2(b.lots.reduce(function (a, x) { return a + x.pct; }, 0) / b.lots.length)
-      : pct2(b.avgPct);
-    var head = '<div class="between"><b>' + esc(b.name) + '</b><span style="display:flex;align-items:center;gap:8px"><span class="badge">Avg ' + avgTxt + (lotBased ? ' / lot' : ' / month') + '</span><span class="pchev"></span></span></div>';
-    var summary = '<div class="rowline"><span>Invested now</span><b>' + tk(b.investedNow) + '</b></div>' +
-      '<div class="rowline"><span>Total profit received</span><b>' + tk(b.totalProfit) + '</b></div>';
-    if (!items.length) {
-      return '<div class="card"><div class="between"><b>' + esc(b.name) + '</b><span class="badge">No profit yet</span></div>' +
-        '<p class="mut small">No profit recorded for this business yet — record a profit to start the chart.</p>' +
-        '<div class="rowline"><span>Invested now</span><b>' + tk(b.investedNow) + '</b></div></div>';
-    }
+// One card per business: the business itself (invested, profit received,
+// owner, start date) and, once opened, its performance. Tapping the card
+// opens the performance details (average return, best and latest month or
+// lot) and a "Business performance" button at the bottom; tapping that
+// button shows the chart (curve or per-lot bars), which animates as it
+// opens. The performance data comes from getBusinessReturns; until it
+// loads, the card only shows the business itself.
+var openBiz = {}, openChart = {}, bizAnim = {}, perfLoaded = false;
+function perfFor(name) {
+  var list = (PERF && PERF.businesses) || [];
+  for (var i = 0; i < list.length; i++) if (list[i].name === name) return list[i];
+  return null;
+}
+function renderBiz() {
+  if (!DATA) return;
+  var el = $('biz'); if (!el) return;
+  el.innerHTML = DATA.businesses.map(function (b, bi) {
+    var pb = perfFor(b.name);
+    var lotBased = !!(pb && pb.lotBased && (pb.lots || []).length);
+    var items = lotBased ? pb.lots : ((pb && pb.months) || []);
     var open = !!openBiz[b.name];
-    var anim = !!bizAnim[b.name];
+    var head = '<div class="between"><b>' + esc(b.name) + '</b><span style="display:flex;align-items:center;gap:8px"><span class="badge">' + b.pct.toFixed(1) + '% profit</span><span class="pchev"></span></span></div>';
+    var info = '<div class="rowline"><span>Invested</span><b>' + tk(b.invested) + '</b></div>' +
+      '<div class="rowline"><span>Profit received</span><b>' + tk(b.profit) + '</b></div>' +
+      '<div class="mut small">' + esc(b.owner || '') + (b.startDate ? ' · from ' + esc(fmtDate(b.startDate)) : '') + '</div>';
     var body = '';
     if (open) {
-      var sel = openPerf[b.name] == null ? items.length - 1 : openPerf[b.name];
-      if (sel < 0) sel = 0; if (sel >= items.length) sel = items.length - 1;
-      var chart, detail, bestRow, latestRow;
-      if (lotBased) {
-        chart = perfLotsSVG(b, sel, bi, anim);
-        var lot = b.lots[sel];
-        detail = '<div class="mut small">' + esc(lot.stakeholder) + ' · Invested ' + tk(lot.invested) + ' · ' + (lot.status === 'projected' ? 'Expected profit ' : 'Profit ') + tk(lot.profit) + ' · <b>' + pct2(lot.pct) + '</b>' + (lot.status === 'projected' ? ' (projected)' : '') + '</div>';
-        var bestLot = b.lots.reduce(function (a, x) { return x.pct > a.pct ? x : a; }, b.lots[0]);
-        var lastLot = b.lots[b.lots.length - 1];
-        bestRow = '<div class="rowline"><span>Best lot</span><b>' + esc(bestLot.stakeholder) + ' · ' + pct2(bestLot.pct) + '</b></div>';
-        latestRow = '<div class="rowline"><span>Latest lot</span><b>' + esc(lastLot.stakeholder) + ' · ' + pct2(lastLot.pct) + (lastLot.status === 'projected' ? ' (projected)' : '') + '</b></div>';
+      if (!perfLoaded) {
+        body = '<p class="mut small">Loading performance…</p>';
+      } else if (!pb || !items.length) {
+        body = '<p class="mut small">No profit recorded for this business yet — record a profit to start the chart.</p>';
       } else {
-        chart = perfChartSVG(b, sel, bi, anim);
-        var m = b.months[sel];
-        detail = '<div class="mut small">' + esc(fmtMonth(m.month)) + ' · Invested ' + tk(m.invested) + ' · Profit ' + tk(m.profit) + ' · <b>' + pct2(m.pct) + '</b> of invested</div>';
-        bestRow = '<div class="rowline"><span>Best month</span><b>' + esc(fmtMonth(b.best.month)) + ' · ' + pct2(b.best.pct) + '</b></div>';
-        latestRow = '<div class="rowline"><span>Latest</span><b>' + esc(fmtMonthShort(b.latest.month)) + ' · ' + pct2(b.latest.pct) + '</b></div>';
-        if (b.prev) {
-          var d = r2(b.latest.pct - b.prev.pct);
-          latestRow = '<div class="rowline"><span>Latest</span><b>' + esc(fmtMonthShort(b.latest.month)) + ' · ' + pct2(b.latest.pct) +
-            ' <span class="mut">(' + (d > 0.004 ? 'up ' : d < -0.004 ? 'down ' : 'same as ') + (Math.abs(d) > 0.004 ? pct2(Math.abs(d)) + ' vs ' + esc(fmtMonthShort(b.prev.month)) : esc(fmtMonthShort(b.prev.month))) + ')</span></b></div>';
+        var avgTxt = lotBased
+          ? pct2(pb.lots.reduce(function (a, x) { return a + x.pct; }, 0) / pb.lots.length)
+          : pct2(pb.avgPct);
+        var details = '<div class="rowline"><span>Average return</span><b>' + avgTxt + (lotBased ? ' / lot' : ' / month') + '</b></div>';
+        if (lotBased) {
+          var bestLot = pb.lots.reduce(function (a, x) { return x.pct > a.pct ? x : a; }, pb.lots[0]);
+          var lastLot = pb.lots[pb.lots.length - 1];
+          details += '<div class="rowline"><span>Best lot</span><b>' + esc(bestLot.stakeholder) + ' · ' + pct2(bestLot.pct) + '</b></div>' +
+            '<div class="rowline"><span>Latest lot</span><b>' + esc(lastLot.stakeholder) + ' · ' + pct2(lastLot.pct) + (lastLot.status === 'projected' ? ' (projected)' : '') + '</b></div>';
+        } else {
+          details += '<div class="rowline"><span>Best month</span><b>' + esc(fmtMonth(pb.best.month)) + ' · ' + pct2(pb.best.pct) + '</b></div>';
+          var latestRow = '<div class="rowline"><span>Latest</span><b>' + esc(fmtMonthShort(pb.latest.month)) + ' · ' + pct2(pb.latest.pct) + '</b></div>';
+          if (pb.prev) {
+            var d = r2(pb.latest.pct - pb.prev.pct);
+            latestRow = '<div class="rowline"><span>Latest</span><b>' + esc(fmtMonthShort(pb.latest.month)) + ' · ' + pct2(pb.latest.pct) +
+              ' <span class="mut">(' + (d > 0.004 ? 'up ' : d < -0.004 ? 'down ' : 'same as ') + (Math.abs(d) > 0.004 ? pct2(Math.abs(d)) + ' vs ' + esc(fmtMonthShort(pb.prev.month)) : esc(fmtMonthShort(pb.prev.month))) + ')</span></b></div>';
+          }
+          details += latestRow;
         }
+        var showChart = !!openChart[b.name];
+        var anim = !!bizAnim[b.name];
+        var btn = '<button type="button" class="btn sm ghost" data-act="perfChartBtn" data-arg="' + bi + '" style="width:100%;margin-top:10px">' + (showChart ? 'Hide performance' : 'Business performance') + '</button>';
+        var chart = '';
+        if (showChart) {
+          var sel = openPerf[b.name] == null ? items.length - 1 : openPerf[b.name];
+          if (sel < 0) sel = 0; if (sel >= items.length) sel = items.length - 1;
+          var svg = lotBased ? perfLotsSVG(pb, sel, bi, anim) : perfChartSVG(pb, sel, bi, anim);
+          var detail;
+          if (lotBased) {
+            var lot = pb.lots[sel];
+            detail = '<div class="mut small">' + esc(lot.stakeholder) + ' · Invested ' + tk(lot.invested) + ' · ' + (lot.status === 'projected' ? 'Expected profit ' : 'Profit ') + tk(lot.profit) + ' · <b>' + pct2(lot.pct) + '</b>' + (lot.status === 'projected' ? ' (projected)' : '') + '</div>';
+          } else {
+            var m = pb.months[sel];
+            detail = '<div class="mut small">' + esc(fmtMonth(m.month)) + ' · Invested ' + tk(m.invested) + ' · Profit ' + tk(m.profit) + ' · <b>' + pct2(m.pct) + '</b> of invested</div>';
+          }
+          chart = svg + detail;
+        }
+        body = details + btn + chart;
       }
-      body = chart + detail + bestRow + latestRow;
     }
-    return '<div class="card perf-card' + (open ? ' open' : '') + '" data-act="perfToggle" data-arg="' + bi + '">' + head + summary + body + '</div>';
-  }).join('');
+    return '<div class="card biz-card' + (open ? ' open' : '') + '" data-act="bizToggle" data-arg="' + bi + '">' + head + info + body + '</div>';
+  }).join('') || '<p class="mut">No businesses yet. Add one in More.</p>';
   bizAnim = {};
 }
 
@@ -1357,21 +1365,30 @@ var ACT = {
     if (openStmt[s.name]) { box.innerHTML = statementHTML(s); box.classList.remove('hidden'); el.textContent = 'Hide statement'; }
     else { box.classList.add('hidden'); el.textContent = 'Statement'; }
   },
-  perfToggle: function (el, arg) {
-    var b = (PERF && PERF.businesses || [])[Number(arg)];
+  bizToggle: function (el, arg) {
+    var b = DATA.businesses[Number(arg)];
     if (!b) return;
     openBiz[b.name] = !openBiz[b.name];
-    if (openBiz[b.name]) bizAnim[b.name] = true; // the chart animates as the card opens
-    renderPerf();
+    if (!openBiz[b.name]) openChart[b.name] = false; // closing the card hides its chart
+    renderBiz();
+  },
+  perfChartBtn: function (el, arg) {
+    var b = DATA.businesses[Number(arg)];
+    if (!b) return;
+    openChart[b.name] = !openChart[b.name];
+    if (openChart[b.name]) bizAnim[b.name] = true; // the chart animates as it appears
+    renderBiz();
   },
   perfPoint: function (el, arg) {
     var p = String(arg || '').split(':');
-    var b = (PERF && PERF.businesses || [])[Number(p[0])];
+    var b = DATA.businesses[Number(p[0])];
     if (!b) return;
-    var items = (b.lotBased && b.lots) ? b.lots : b.months;
+    var pb = perfFor(b.name);
+    if (!pb) return;
+    var items = (pb.lotBased && pb.lots) ? pb.lots : pb.months;
     if (!items || !items[Number(p[1])]) return;
     openPerf[b.name] = Number(p[1]);
-    renderPerf();
+    renderBiz();
   },
   filter: function (el, f) {
     filt = f;
