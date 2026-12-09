@@ -9,6 +9,41 @@
 <style>
 *{box-sizing:border-box}
 :root{--teal:#0d9488;--teal2:#0f766e;--deep:#134e4a;--ink:#0f1f1d;--mut:#5f716e;--card:#fff;--line:#dce8e4;--red:#dc2626;--green:#15803d;--amber:#b45309;--shadow:0 1px 3px rgba(15,60,55,.08),0 8px 24px rgba(15,60,55,.07)}
+/* dark mode — toggled by data-theme="dark" on <html>; light is the default */
+html[data-theme="dark"]{color-scheme:dark;--teal:#2dd4bf;--teal2:#5eead4;--deep:#a7f3d0;--ink:#e8f2ef;--mut:#9db8b2;--card:#122019;--line:#23413b;--red:#f87171;--green:#4ade80;--amber:#fbbf24;--shadow:0 1px 3px rgba(0,0,0,.45),0 8px 24px rgba(0,0,0,.35)}
+html[data-theme="dark"] body{background:linear-gradient(160deg,#0a1f1b 0%,#0d2320 40%,#131f1c 100%) fixed}
+html[data-theme="dark"] .stat{background:linear-gradient(180deg,#17261f,#122019)}
+html[data-theme="dark"] .avatar,html[data-theme="dark"] .stmt-num,html[data-theme="dark"] .badge{background:#134e4a}
+html[data-theme="dark"] .pdetail,html[data-theme="dark"] .stmt,html[data-theme="dark"] .srow,html[data-theme="dark"] .item{border-top-color:var(--line)}
+html[data-theme="dark"] .stmt-card{background:#16241f;border-color:var(--line)}
+html[data-theme="dark"] .stmt-card.sin{background:#052e16;border-color:#166534}
+html[data-theme="dark"] .stmt-card.sout{background:#450a0a;border-color:#7f1d1d}
+html[data-theme="dark"] .stmt-card.sin .stmt-num{background:#14532d;color:#bbf7d0}
+html[data-theme="dark"] .stmt-card.sout .stmt-num{background:#7f1d1d;color:#fecaca}
+html[data-theme="dark"] .badge.amber{background:#451a03;color:#fcd34d}
+html[data-theme="dark"] .badge.green{background:#052e16;color:#86efac}
+html[data-theme="dark"] .btn.ghost,html[data-theme="dark"] .btn.danger{background:transparent}
+html[data-theme="dark"] .check{background:#16241f}
+html[data-theme="dark"] .chip{background:var(--card);border-color:var(--line)}
+html[data-theme="dark"] .chip.on{background:#0f766e;border-color:#0f766e}
+html[data-theme="dark"] .search{background:var(--card);border-color:var(--line)}
+html[data-theme="dark"] .tile{background:var(--card)}
+html[data-theme="dark"] .tile:active{background:#1a2f28}
+html[data-theme="dark"] nav{background:rgba(18,32,25,.94)}
+html[data-theme="dark"] .ico.in{background:#052e16}
+html[data-theme="dark"] .ico.out{background:#450a0a}
+html[data-theme="dark"] .ico.move{background:#0c2d48;color:#7dd3fc}
+html[data-theme="dark"] .txn{background:#1a2f28}
+html[data-theme="dark"] .hint{background:#16241f}
+html[data-theme="dark"] .hint .warn{background:#451a03;color:#fcd34d}
+html[data-theme="dark"] input,html[data-theme="dark"] select{background:#0f1d1a;border-color:var(--line)}
+html[data-theme="dark"] ::placeholder{color:var(--mut);opacity:1}
+html[data-theme="dark"] .panel{background:var(--card)}
+html[data-theme="dark"] .sk{background:#1e322c}
+html[data-theme="dark"] .sk::after{background:linear-gradient(90deg,transparent,rgba(255,255,255,.12),transparent)}
+html[data-theme="dark"] .banner{background:#450a0a;color:#fecaca}
+html[data-theme="dark"] .cgrid{stroke:#23413b}
+html[data-theme="dark"] .ctext{fill:#9db8b2}
 html{scroll-behavior:smooth}
 body{margin:0;font:15px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--ink);background:linear-gradient(160deg,#d7efe8 0%,#eaf4f1 40%,#fdf8ec 100%) fixed;min-height:100vh;-webkit-tap-highlight-color:transparent}
 body.lock{overflow:hidden}
@@ -26,6 +61,9 @@ body.viewer .wonly{display:none!important}
 .top p{margin:2px 0 0;font-size:12.5px;opacity:.9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .icon-btn{width:40px;height:40px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center}
 .top .icon-btn{background:rgba(255,255,255,.18);color:#fff}
+/* brand mark — the same bars as the favicon, no box around it */
+.brand-ic{width:52px;height:52px;flex:none}
+.brand-ic.sm{width:40px;height:40px}
 .top .icon-btn.spin .ic{animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 
@@ -69,6 +107,8 @@ h2:first-child{margin-top:4px}
 .badge{display:inline-block;font-size:11px;padding:3px 10px;border-radius:99px;background:#ccfbf1;color:var(--teal2);font-weight:700}
 /* business performance chart */
 .chart{width:100%;height:auto;display:block;margin:6px 0 2px}
+.cgrid{stroke:#eef3f1}
+.ctext{fill:#5f716e}
 .chart circle[data-act]{cursor:pointer}
 .badge.amber{background:#fef3c7;color:var(--amber)} .badge.green{background:#dcfce7;color:var(--green)}
 .between{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
@@ -174,8 +214,12 @@ input.big{font-size:24px;font-weight:700;padding:14px}
 <!-- LOGIN -->
 <div id="loginView" class="login hidden">
   <div class="card">
-    <h2 style="margin-top:0;font-size:20px">Debt &amp; Investment</h2>
-    <p class="mut" style="margin-top:0">Log in to continue.</p>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
+      <svg class="brand-ic" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0f766e"/><rect x="14" y="34" width="9" height="16" rx="2" fill="white"/><rect x="28" y="24" width="9" height="26" rx="2" fill="white"/><rect x="42" y="14" width="9" height="36" rx="2" fill="white"/></svg>
+      <div class="grow"><h2 style="margin:0;font-size:20px">Debt &amp; Investment</h2>
+      <p class="mut" style="margin:2px 0 0">Log in to continue.</p></div>
+      <button class="icon-btn" id="themeBtnLogin" data-act="theme" aria-label="Switch light / dark mode" style="color:var(--mut)"></button>
+    </div>
     <div class="field"><label for="lemail">Email</label><input id="lemail" type="email" autocomplete="username" inputmode="email" placeholder="yourmail@gmail.com"></div>
     <div class="field"><label for="lpw">Password</label>
       <div class="pw"><input id="lpw" type="password" autocomplete="current-password" placeholder="Password"><button type="button" data-act="togglePw">Show</button></div></div>
@@ -188,7 +232,9 @@ input.big{font-size:24px;font-weight:700;padding:14px}
 <!-- MAIN -->
 <div id="mainView" class="hidden">
   <header class="top">
+    <svg class="brand-ic sm" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0f766e"/><rect x="14" y="34" width="9" height="16" rx="2" fill="white"/><rect x="28" y="24" width="9" height="26" rx="2" fill="white"/><rect x="42" y="14" width="9" height="36" rx="2" fill="white"/></svg>
     <div class="grow"><h1>Debt &amp; Investment</h1><p id="whoLine"></p></div>
+    <button class="icon-btn" id="themeBtn" data-act="theme" aria-label="Switch light / dark mode"></button>
     <button class="icon-btn" id="refreshBtn" data-act="refresh" aria-label="Refresh"></button>
   </header>
   <main>
@@ -266,7 +312,7 @@ input.big{font-size:24px;font-weight:700;padding:14px}
         </div></details>
       </div>
       <button class="btn danger" style="margin-top:16px" data-act="logout">Log out</button>
-      <p class="mut small" style="text-align:center;margin-top:14px">Page version V9.6 · read-only Viewer role</p>
+      <p class="mut small" style="text-align:center;margin-top:14px">Page version V9.8 · plain logo, login spacing, light / dark mode</p>
     </section>
   </main>
 
@@ -348,7 +394,9 @@ var ICON = {
   trend: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
   undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/>',
   swap: '<path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',
-  refresh: '<path d="M21 12a9 9 0 11-3-6.7L21 8M21 3v5h-5"/>'
+  refresh: '<path d="M21 12a9 9 0 11-3-6.7L21 8M21 3v5h-5"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M21 12.8A9 9 0 1111.2 3 7 7 0 0021 12.8z"/>'
 };
 function ico(n) { return '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[n] + '</svg>'; }
 
@@ -395,6 +443,13 @@ function show(v) { $('loginView').classList.toggle('hidden', v !== 'login'); $('
 
 /* ---------- load / render ---------- */
 function setLoading(on) { $('loading').classList.toggle('hidden', !on); $('refreshBtn').classList.toggle('spin', on); $('skeleton').classList.toggle('hidden', !on); $('homeContent').classList.toggle('hidden', on); }
+/* theme: light / dark, remembered; the button shows the moon in light mode, the sun in dark mode */
+function applyTheme(t) {
+  document.documentElement.setAttribute('data-theme', t);
+  store.set('dit_theme', t);
+  var ic = t === 'dark' ? 'sun' : 'moon';
+  ['themeBtn', 'themeBtnLogin'].forEach(function (id) { var b = $(id); if (b) b.innerHTML = ico(ic); });
+}
 function load() {
   if (!token) { toLogin(); return; }
   show('main'); setLoading(true);
@@ -573,13 +628,13 @@ function perfChartSVG(b, sel, bi) {
   var line = pts.map(function (p, i) { return (i ? 'L' : 'M') + p.x + ',' + p.y; }).join(' ');
   var area = line + ' L' + pts[pts.length - 1].x + ',' + (T + ph) + ' L' + pts[0].x + ',' + (T + ph) + ' Z';
   var grid = [0, yMax / 2, yMax].map(function (t) {
-    return '<line x1="' + L + '" y1="' + r1(y(t)) + '" x2="' + (W - R) + '" y2="' + r1(y(t)) + '" stroke="#eef3f1" stroke-width="1"/>' +
-      '<text x="' + (L - 5) + '" y="' + (r1(y(t)) + 3) + '" font-size="9.5" fill="#5f716e" text-anchor="end">' + pct1(t) + '</text>';
+    return '<line class="cgrid" x1="' + L + '" y1="' + r1(y(t)) + '" x2="' + (W - R) + '" y2="' + r1(y(t)) + '" stroke-width="1"/>' +
+      '<text class="ctext" x="' + (L - 5) + '" y="' + (r1(y(t)) + 3) + '" font-size="9.5" text-anchor="end">' + pct1(t) + '</text>';
   }).join('');
   var step = ms.length > 8 ? 2 : 1;
   var labels = ms.map(function (m, i) {
     return (i % step === 0 || i === ms.length - 1)
-      ? '<text x="' + r1(x(i)) + '" y="' + (H - 7) + '" font-size="9.5" fill="#5f716e" text-anchor="middle">' + esc(fmtMonthShort(m.month)) + '</text>' : '';
+      ? '<text class="ctext" x="' + r1(x(i)) + '" y="' + (H - 7) + '" font-size="9.5" text-anchor="middle">' + esc(fmtMonthShort(m.month)) + '</text>' : '';
   }).join('');
   var dots = ms.map(function (m, i) {
     var s = i === sel;
@@ -1153,6 +1208,7 @@ var ACT = {
   togglePw: function (el) { var p = $('lpw'); var t = p.type === 'password'; p.type = t ? 'text' : 'password'; el.textContent = t ? 'Hide' : 'Show'; },
   logout: function () { if (token) run('logout', [token], function () {}, function () {}); toLogin(); },
   refresh: function () { load(); },
+  theme: function () { applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'); },
   tab: function (el, t) {
     TAB = t;
     ['home', 'activity', 'more'].forEach(function (x) { $('tab-' + x).classList.toggle('hidden', x !== t); });
@@ -1274,6 +1330,7 @@ document.querySelector('#sheet .phead .icon-btn:last-child').innerHTML = ico('x'
 [['home', 'home', 'Home'], ['activity', 'list', 'Activity'], ['more', 'user', 'More']].forEach(function (t) {
   document.querySelector('nav button[data-tab="' + t[0] + '"]').innerHTML = ico(t[1]) + '<span>' + t[2] + '</span>';
 });
+applyTheme(store.get('dit_theme') || 'light');
 $('lemail').value = store.get('dit_email') || '';
 load();
 })();
