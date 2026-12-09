@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='14'%20fill='%230f766e'/%3E%3Crect%20x='14'%20y='34'%20width='9'%20height='16'%20rx='2'%20fill='white'/%3E%3Crect%20x='28'%20y='24'%20width='9'%20height='26'%20rx='2'%20fill='white'/%3E%3Crect%20x='42'%20y='14'%20width='9'%20height='36'%20rx='2'%20fill='white'/%3E%3C/svg%3E">
 <title>Debt &amp; Investment Tracker</title>
 <style>
 *{box-sizing:border-box}
@@ -59,6 +60,10 @@ h2:first-child{margin-top:4px}
 .actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 .actions .btn{flex:1 1 calc(50% - 4px);white-space:nowrap}
 .stmt-card{background:#f8fafc;border:1px solid #edf3f1;border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.stmt-card.sin{background:#f0fdf4;border-color:#bbf7d0}
+.stmt-card.sout{background:#fef2f2;border-color:#fecaca}
+.stmt-card.sin .stmt-num{background:#dcfce7;color:#166534}
+.stmt-card.sout .stmt-num{background:#fee2e2;color:#991b1b}
 .stmt-num{width:22px;height:22px;border-radius:50%;background:#ccfbf1;color:var(--teal2);font-weight:800;font-size:12px;display:inline-flex;align-items:center;justify-content:center;flex:none;margin-top:1px}
 .badge{display:inline-block;font-size:11px;padding:3px 10px;border-radius:99px;background:#ccfbf1;color:var(--teal2);font-weight:700}
 /* business performance chart */
@@ -150,6 +155,14 @@ input.big{font-size:24px;font-weight:700;padding:14px}
 .toast.err{background:#991b1b}
 .banner{background:#fee2e2;color:#7f1d1d;border-radius:14px;padding:12px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;justify-content:space-between}
 .loading{height:4px;background:linear-gradient(90deg,transparent,#14b8a6,transparent);background-size:200% 100%;animation:slide 1s linear infinite;border-radius:4px;margin:0 0 10px}
+/* skeleton placeholders, shaped like the home tab, shown while data loads */
+.sk{position:relative;overflow:hidden;background:#e3ebe8;border-radius:16px}
+.sk::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent);transform:translateX(-100%);animation:shim 1.3s infinite}
+@keyframes shim{to{transform:translateX(100%)}}
+.sk-row{display:flex;gap:10px}
+.sk-row .sk{flex:1;height:66px}
+.sk-h2{height:18px;width:110px;margin:22px 4px 9px;border-radius:8px}
+.sk-person{height:70px;margin-bottom:12px}
 @keyframes slide{from{background-position:200% 0}to{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -183,6 +196,17 @@ input.big{font-size:24px;font-weight:700;padding:14px}
 
     <!-- HOME -->
     <section id="tab-home">
+      <div id="skeleton" class="hidden">
+        <div class="sk-row"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
+        <div class="sk sk-h2"></div>
+        <div class="sk sk-person"></div>
+        <div class="sk sk-person"></div>
+        <div class="sk sk-person"></div>
+        <div class="sk sk-h2"></div>
+        <div class="sk sk-person"></div>
+        <div class="sk sk-person"></div>
+      </div>
+      <div id="homeContent">
       <div class="stats" id="stats"></div>
       <h2>People</h2>
       <div class="cards" id="people"></div>
@@ -193,6 +217,7 @@ input.big{font-size:24px;font-weight:700;padding:14px}
       <div id="potsWrap" class="hidden"><h2>Deposit pots</h2><div class="cards" id="pots"></div></div>
       <div id="fixedWrap" class="hidden"><h2>Fixed-term investments</h2><div class="cards" id="fixed"></div></div>
       <details class="acc" style="margin-top:18px"><summary>How profit is split</summary><div class="mut small">Profit for a month is split only among the people whose money was invested in that business during that month, in proportion to what each had invested then. Shares stay liquid (owed) until paid out or re-invested.</div></details>
+      </div>
     </section>
 
     <!-- ACTIVITY -->
@@ -235,7 +260,7 @@ input.big{font-size:24px;font-weight:700;padding:14px}
         </div></details>
       </div>
       <button class="btn danger" style="margin-top:16px" data-act="logout">Log out</button>
-      <p class="mut small" style="text-align:center;margin-top:14px">Page version V9.4 · edit covers all fields + business start date</p>
+      <p class="mut small" style="text-align:center;margin-top:14px">Page version V9.5 · statement tints + loading skeleton + favicon</p>
     </section>
   </main>
 
@@ -363,7 +388,7 @@ function toLogin() { token = ''; store.del('dit_token'); DATA = null; closeSheet
 function show(v) { $('loginView').classList.toggle('hidden', v !== 'login'); $('mainView').classList.toggle('hidden', v !== 'main'); }
 
 /* ---------- load / render ---------- */
-function setLoading(on) { $('loading').classList.toggle('hidden', !on); $('refreshBtn').classList.toggle('spin', on); }
+function setLoading(on) { $('loading').classList.toggle('hidden', !on); $('refreshBtn').classList.toggle('spin', on); $('skeleton').classList.toggle('hidden', !on); $('homeContent').classList.toggle('hidden', on); }
 function load() {
   if (!token) { toLogin(); return; }
   show('main'); setLoading(true);
@@ -433,7 +458,7 @@ function statementHTML(s) {
     bal += r.eff;
     var sign = r.eff > 0.004 ? '+' : (r.eff < -0.004 ? '−' : '');
     var note = r.note ? String(r.note).replace(/\s*—\s*$/, '') : '';
-    return '<div class="stmt-card"><div style="display:flex;gap:10px;align-items:flex-start">' +
+    return '<div class="stmt-card' + (r.eff > 0.004 ? ' sin' : r.eff < -0.004 ? ' sout' : '') + '"><div style="display:flex;gap:10px;align-items:flex-start">' +
       '<span class="stmt-num">' + (i + 1) + '</span>' +
       '<div class="grow"><div>' + esc(r.desc) + '</div>' +
       '<div class="mut small">' + esc(fmtDate(r.date)) + (note ? ' · ' + esc(note) : '') + '</div></div>' +
