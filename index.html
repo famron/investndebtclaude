@@ -57,7 +57,7 @@ h2:first-child{margin-top:4px}
 .samt{text-align:right;white-space:nowrap}
 .rowline{display:flex;justify-content:space-between;gap:10px;padding:6px 0;font-size:14px}
 .actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
-.actions .btn{white-space:nowrap}
+.actions .btn{flex:1 1 calc(50% - 4px);white-space:nowrap}
 .stmt-card{background:#f8fafc;border:1px solid #edf3f1;border-radius:12px;padding:10px 12px;margin-bottom:8px}
 .stmt-num{width:22px;height:22px;border-radius:50%;background:#ccfbf1;color:var(--teal2);font-weight:800;font-size:12px;display:inline-flex;align-items:center;justify-content:center;flex:none;margin-top:1px}
 .badge{display:inline-block;font-size:11px;padding:3px 10px;border-radius:99px;background:#ccfbf1;color:var(--teal2);font-weight:700}
@@ -98,6 +98,7 @@ nav button.on{color:var(--teal);font-weight:800}
 .amt{text-align:right;font-weight:800;white-space:nowrap}
 .amt.in{color:var(--green)} .amt.out{color:var(--red)}
 .amt small{display:block;font-weight:500;color:var(--mut);font-size:11.5px}
+.tin{color:var(--green)} .tout{color:var(--red)}
 .txn{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;background:#f0f7f4;border-radius:6px;padding:2px 6px;word-break:break-all;display:inline-block;margin-top:3px}
 .empty{padding:22px 8px;text-align:center;color:var(--mut)}
 
@@ -217,6 +218,7 @@ input.big{font-size:24px;font-weight:700;padding:14px}
       <details class="acc"><summary>Add a business</summary><div>
         <div class="field"><input id="bName" placeholder="Business name"></div>
         <div class="field"><input id="bOwner" placeholder="Owner name (optional)"></div>
+        <div class="field"><label for="bStart">Started on</label><input id="bStart" type="date"></div>
         <button class="btn" data-act="addBiz">Add business</button>
       </div></details>
       <details class="acc"><summary>Add a person</summary><div>
@@ -233,7 +235,7 @@ input.big{font-size:24px;font-weight:700;padding:14px}
         </div></details>
       </div>
       <button class="btn danger" style="margin-top:16px" data-act="logout">Log out</button>
-      <p class="mut small" style="text-align:center;margin-top:14px">Page version V9.3 · statement cards + date fix</p>
+      <p class="mut small" style="text-align:center;margin-top:14px">Page version V9.4 · edit covers all fields + business start date</p>
     </section>
   </main>
 
@@ -435,7 +437,7 @@ function statementHTML(s) {
       '<span class="stmt-num">' + (i + 1) + '</span>' +
       '<div class="grow"><div>' + esc(r.desc) + '</div>' +
       '<div class="mut small">' + esc(fmtDate(r.date)) + (note ? ' · ' + esc(note) : '') + '</div></div>' +
-      '<div class="samt"><b>' + sign + tk(r.amt) + '</b><div class="mut small">' + tk(bal) + '</div></div></div></div>';
+      '<div class="samt"><b class="' + (r.eff > 0.004 ? 'tin' : r.eff < -0.004 ? 'tout' : '') + '">' + sign + tk(r.amt) + '</b><div class="mut small">' + tk(bal) + '</div></div></div></div>';
   }).join('');
   var potTotal = (DATA.deposits || []).filter(function (dp) { return dp.stakeholder === s.name; })
     .reduce(function (a, dp) { return a + (dp.amount || 0); }, 0);
@@ -492,7 +494,7 @@ function renderHome() {
     return '<div class="card"><div class="between"><b>' + esc(b.name) + '</b><span class="badge">' + b.pct.toFixed(1) + '% profit</span></div>' +
       '<div class="rowline"><span>Invested</span><b>' + tk(b.invested) + '</b></div>' +
       '<div class="rowline"><span>Profit received</span><b>' + tk(b.profit) + '</b></div>' +
-      '<div class="mut small">' + esc(b.owner || '') + (b.startDate ? ' · from ' + esc(b.startDate) : '') + '</div></div>';
+      '<div class="mut small">' + esc(b.owner || '') + (b.startDate ? ' · from ' + esc(fmtDate(b.startDate)) : '') + '</div></div>';
   }).join('') || '<p class="mut">No businesses yet. Add one in More.</p>';
 
   var pots = d.depositPots || [];
@@ -943,6 +945,7 @@ function linkedDesc(p) {
 
 FORMS.edit = {
   title: 'Edit record',
+  multi: { reinv: true },
   init: function () {
     var p = F.v.pay, ex = p.extra || {};
     F.v.row = p.row;
@@ -953,13 +956,24 @@ FORMS.edit = {
     F.v.type = ex.type || 'Invested';
     F.v.mod = ex.modality || 'Open';
     F.v.alloc = ex.allocateTo || '';
+    // Who re-invested from this profit (for the re-invest ticks below).
+    var ri = reinvestedOf(p), seen = {};
+    F.v.reinv = ri.map(function (x) { return x.party; }).filter(function (n) { return n && !seen[n] && (seen[n] = true); });
+    F.v.keepSave = (p.direction === 'Investment returned as savings');
   },
   build: function () {
     var p = F.v.pay, ex = F.v.extra;
     var isProfit = p.direction === 'Received from business';
     var isInv = p.direction === 'Received from stakeholder';
     var isDep = p.direction.indexOf('Deposit to ') === 0;
+    var isWd = p.direction === 'Investment withdrawn' || p.direction === 'Investment returned as savings';
+    // Proof-only records have no linked source row, so their kind is shown
+    // here instead of in a field: it is the record itself.
+    var isProofOnly = p.direction === 'Out to business' ||
+      ((p.direction === 'Received from business' || p.direction === 'Received from stakeholder') && !p.extra);
+    var kindLabel = { 'Received from business': 'Received from a business', 'Out to business': 'Paid to a business', 'Received from stakeholder': 'Received from a person' }[p.direction] || p.direction;
     var h = '';
+    if (isProofOnly) h += '<p class="biz-line">Kind: <b>' + esc(kindLabel) + '</b> · proof only, changes no balances</p>';
     if (!isProfit) h += field('Person', inp('party', 'value="' + esc(p.party) + '"'));
     var b = bizNames();
     h += '<div id="bizBox">' + field('Business', '<select id="f_biz"><option value="">— none —</option>' + b.map(function (x) { return '<option' + (x === p.business ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>') + '</div>';
@@ -973,9 +987,11 @@ FORMS.edit = {
       h += field('For which month', inp('fmonth', 'type="month" value="' + esc(ex.forMonth || '') + '"'));
       h += field('Invested amount this profit is on (৳)', inp('onamt', 'type="number" inputmode="decimal" min="0" step="any" value="' + (ex.onAmount || '') + '"'));
       h += field('Who gets this profit?', chips('alloc', [{ v: '', l: 'Everyone, by share' }].concat(opts(names())), F.v.alloc));
+      h += field('Re-invest a share? <span class="mut small">(tick who — the shares are recomputed from the new amount and month)</span>', chips('reinv', opts(names()), F.v.reinv, true));
     }
     if (isDep) h += field('Pot name', inp('pot', 'value="' + esc(ex.pot || '') + '"'));
     h += field('Amount (৳)', inp('amount', 'class="big" type="number" inputmode="decimal" min="0" step="any" value="' + p.amount + '"'));
+    if (isWd) h += '<label class="check"><input type="checkbox" id="f_keepSave"' + (F.v.keepSave ? ' checked' : '') + '> Keep this money as savings with me</label>';
     h += field('Date', inp('date', 'type="date" value="' + esc(p.date) + '"'));
     h += field('Transaction ID (proof)', inp('txn', 'value="' + esc(p.txn || '') + '" autocomplete="off"'));
     h += field('Method', inp('method', 'value="' + esc(p.method || '') + '" placeholder="bKash / Nagad / Bank / Cash"'));
@@ -991,10 +1007,7 @@ FORMS.edit = {
   },
   hint: function () {
     var p = F.v.pay, t = linkedDesc(p);
-    if (p.direction === 'Received from business') {
-      var ri = reinvestedOf(p);
-      if (ri.length) t += ' The re-invested amounts stay as they are — edit or delete those entries separately if needed.';
-    }
+    if (p.direction === 'Received from business') t += ' Tick "Re-invest a share?" below to change who re-invests — the shares are recomputed from the new amount and month.';
     return t;
   },
   label: function () { return 'Save changes'; },
@@ -1010,10 +1023,12 @@ FORMS.edit = {
     var isProfit = F.v.dir === 'Received from business';
     var isInv = F.v.dir === 'Received from stakeholder';
     var isDep = F.v.dir.indexOf('Deposit to ') === 0;
+    var isWd = F.v.dir === 'Investment withdrawn' || F.v.dir === 'Investment returned as savings';
     var d = { date: gv('date'), amount: gv('amount'), txn: gv('txn'), method: gv('method'), note: gv('note'), party: isProfit ? gv('biz') : gv('party'), business: (isInv && F.v.type === 'Savings') ? '' : gv('biz') };
     if (isInv) { d.type = F.v.type; d.modality = F.v.mod; d.termMonths = gv('term'); d.fixedProfit = gv('fprofit'); }
-    if (isProfit) { d.forMonth = gv('fmonth'); d.onAmount = gv('onamt'); d.allocateTo = F.v.alloc; }
+    if (isProfit) { d.forMonth = gv('fmonth'); d.onAmount = gv('onamt'); d.allocateTo = F.v.alloc; d.reinvest = (F.v.reinv || []).slice(); }
     if (isDep) { d.pot = gv('pot'); }
+    if (isWd) { var ks = $('f_keepSave'); d.keepAsSavings = !!(ks && ks.checked); }
     return ['editRecord', [token, F.v.row, d], 'Record updated.'];
   }
 };
@@ -1165,7 +1180,7 @@ var ACT = {
   },
   addBiz: function () {
     var n = $('bName').value.trim(); if (!n) { toast('Enter a business name.', true); return; }
-    run('addBusiness', [token, { name: n, owner: $('bOwner').value.trim() }], function (r, out) { $('bName').value = ''; $('bOwner').value = ''; afterWrite(out, 'Business added.'); }, function (m) { toast(m, true); });
+    run('addBusiness', [token, { name: n, owner: $('bOwner').value.trim(), startDate: $('bStart').value }], function (r, out) { $('bName').value = ''; $('bOwner').value = ''; $('bStart').value = ''; afterWrite(out, 'Business added.'); }, function (m) { toast(m, true); });
   },
   addStake: function () {
     var n = $('sName').value.trim(); if (!n) { toast('Enter a name.', true); return; }
