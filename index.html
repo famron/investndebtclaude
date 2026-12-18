@@ -94,6 +94,7 @@ h2:first-child{margin-top:4px}
 .person .head{display:flex;align-items:center;gap:12px;width:100%;text-align:left}
 .avatar{width:40px;height:40px;border-radius:50%;background:#ccfbf1;color:var(--teal2);font-weight:800;display:flex;align-items:center;justify-content:center;flex:none}
 .owe{text-align:right;font-weight:800;color:var(--red);font-size:17px}
+.owe.receive{color:var(--green)}
 .owe small{display:block;font-size:11px;font-weight:600;color:var(--mut)}
 .pdetail{margin-top:10px;border-top:1px solid #edf3f1;padding-top:8px}
 .stmt{margin-top:10px;border-top:1px solid #edf3f1;padding-top:4px}
@@ -318,7 +319,7 @@ input.big{font-size:24px;font-weight:700;padding:14px}
         </div></details>
       </div>
       <button class="btn danger" style="margin-top:16px" data-act="logout">Log out</button>
-      <p class="mut small" style="text-align:center;margin-top:14px">Page version V10.4 · lend money counted in overall debt, with invested + liquid + lend breakdown</p>
+      <p class="mut small" style="text-align:center;margin-top:14px">Page version V10.7 · I gave loan / Loan amount paid to me</p>
     </section>
   </main>
 
@@ -467,6 +468,14 @@ function load() {
   });
 }
 function applyData(d) {
+  // Safety net against duplicate stakeholder rows: one card per name.
+  var seen = {};
+  d.stakeholders = (d.stakeholders || []).filter(function (s) {
+    var key = String(s.name || '').trim().toLowerCase();
+    if (!key || seen[key]) return false;
+    seen[key] = true;
+    return true;
+  });
   DATA = d; show('main'); $('banner').innerHTML = '';
   $('whoLine').textContent = d.me.email + ' · ' + d.me.role;
   document.body.classList.toggle('viewer', d.me.role === 'Viewer');
@@ -506,8 +515,10 @@ function statementHTML(s) {
     } else if (p.direction === 'Profit re-invested') { eff = 0; desc = 'Profit re-invested in ' + (p.business || 'a business'); }
     else if (p.direction === 'Savings converted to investment') { eff = 0; desc = 'Savings converted to investment in ' + (p.business || 'a business'); }
     else if (p.direction.indexOf('Deposit to ') === 0) { eff = -p.amount; desc = 'Deposit to ' + p.direction.slice('Deposit to '.length) + ' pot'; }
-    else if (p.direction === 'Lend money received') { eff = p.amount; desc = 'Lent me money'; }
-    else if (p.direction === 'Lend money repaid') { eff = -p.amount; desc = 'Lend money repaid'; }
+    else if (p.direction === 'Lend money given' || p.direction === 'Lend money received') { eff = -p.amount; desc = 'I gave loan'; }
+    else if (p.direction === 'Lend money returned' || p.direction === 'Lend money repaid') { eff = p.amount; desc = 'Loan amount paid to me'; }
+    else if (p.direction === 'Borrowed money received') { eff = p.amount; desc = 'I took loan'; }
+    else if (p.direction === 'Borrowed money repaid') { eff = -p.amount; desc = 'Loan amount paid by me'; }
     else if (p.direction === 'Out to stakeholder') { eff = -p.amount; desc = 'Paid out'; }
     else if (p.direction === 'Investment withdrawn') { eff = -p.amount; desc = 'Investment returned from ' + (p.business || 'a business'); }
     else if (p.direction === 'Investment returned as savings') { eff = 0; desc = 'Investment returned as savings from ' + (p.business || 'a business'); }
@@ -532,7 +543,7 @@ function statementHTML(s) {
       '<span class="stmt-num">' + (i + 1) + '</span>' +
       '<div class="grow"><div>' + esc(r.desc) + '</div>' +
       '<div class="mut small">' + esc(fmtDate(r.date)) + (note ? ' · ' + esc(note) : '') + '</div></div>' +
-      '<div class="samt"><b class="' + (r.eff > 0.004 ? 'tin' : r.eff < -0.004 ? 'tout' : '') + '">' + sign + tk(r.amt) + '</b><div class="mut small">' + tk(bal) + '</div></div></div></div>';
+      '<div class="samt"><b class="' + (r.eff > 0.004 ? 'tin' : r.eff < -0.004 ? 'tout' : '') + '">' + sign + tk(r.amt) + '</b><div class="mut small">' + (bal < -0.004 ? '−' + tk(-bal) : tk(bal)) + '</div></div></div></div>';
   }).join('');
   var potTotal = (DATA.deposits || []).filter(function (dp) { return dp.stakeholder === s.name; })
     .reduce(function (a, dp) { return a + (dp.amount || 0); }, 0);
@@ -554,20 +565,21 @@ function personCard(s) {
   }
   return '<div class="card person"><button class="head" data-act="person" data-arg="' + idx + '" aria-expanded="' + open + '">' +
     '<span class="avatar">' + esc((s.name || '?').charAt(0).toUpperCase()) + '</span>' +
-    '<span class="grow"><b>' + esc(s.name) + '</b> <span class="mut small">' + esc(s.relation) + '</span><br><span class="mut small">Invested ' + tk(s.investedLeft) + ' · Liquid ' + tk(s.liquid) + ((s.loan || 0) > 0.004 ? ' · Lend ' + tk(s.loan) : '') + '</span></span>' +
-    '<span class="owe">' + tk(s.total) + '<small>' + (s.isSelf ? 'total' : 'owed') + '</small></span></button>' +
+    '<span class="grow"><b>' + esc(s.name) + '</b> <span class="mut small">' + esc(s.relation) + '</span><br><span class="mut small">Invested ' + tk(s.investedLeft) + ' · Liquid ' + tk(s.liquid) + ((s.loan || 0) > 0.004 ? ' · Loan given ' + tk(s.loan) : '') + '</span></span>' +
+    '<span class="owe' + (!s.isSelf && s.total < -0.004 ? ' receive' : '') + '">' + tk(Math.abs(s.total)) + '<small>' + (s.isSelf ? 'total' : (s.total < -0.004 ? 'to receive' : 'owed')) + '</small></span></button>' +
     '<div class="pdetail' + (open ? '' : ' hidden') + '">' +
     '<div class="rowline"><span>Invested (still held)</span><b>' + tk(s.investedLeft) + '</b></div>' +
     '<div class="rowline"><span>Liquid (savings + profit − paid out)</span><b>' + tk(s.liquid) + '</b></div>' +
-    (s.isSelf ? '' : '<div class="rowline"><span>Lend money owed</span><b>' + tk(s.loan || 0) + '</b></div>') +
+    (s.isSelf ? '' : '<div class="rowline"><span>Loan given to receive</span><b>' + tk(s.loan || 0) + '</b></div>') +
     '<div class="mut small">Savings ' + tk(s.savings) + ' · Profit share ' + tk(s.profit) + ' · Paid out ' + tk(s.payouts) +
-    (((s.loanBorrowed || 0) > 0.004 || (s.loanRepaid || 0) > 0.004) ? ' · Lend borrowed ' + tk(s.loanBorrowed || 0) + ' · Lend repaid ' + tk(s.loanRepaid || 0) : '') + '</div>' +
+    (((s.loanLent || 0) > 0.004 || (s.loanReturned || 0) > 0.004) ? ' · Loan given ' + tk(s.loanLent || 0) + ' · Paid to me ' + tk(s.loanReturned || 0) : '') +
+    '</div>' +
     extra +
     '<div class="actions">' +
     '<button class="btn sm wonly" data-act="formFor" data-arg="pay:' + idx + '">Pay</button>' +
     '<button class="btn sm ghost wonly" data-act="formFor" data-arg="withdraw:' + idx + '">Return investment</button>' +
     '<button class="btn sm ghost wonly" data-act="formFor" data-arg="money:' + idx + '">Add money</button>' +
-    (!s.isSelf && (s.loan || 0) > 0.004 ? '<button class="btn sm ghost wonly" data-act="formFor" data-arg="repayLoan:' + idx + '">Repay lend money</button>' : '') +
+    (!s.isSelf && (s.loan || 0) > 0.004 ? '<button class="btn sm ghost wonly" data-act="formFor" data-arg="repayLoan:' + idx + '">Loan amount paid to me</button>' : '') +
     '<button class="btn sm ghost" data-act="statement" data-arg="' + idx + '">' + (openStmt[s.name] ? 'Hide statement' : 'Statement') + '</button>' +
     '</div>' +
     '<div class="stmt' + (openStmt[s.name] ? '' : ' hidden') + '">' + (openStmt[s.name] ? statementHTML(s) : '') + '</div>' +
@@ -579,13 +591,14 @@ function renderHome() {
   var debtLiquid = d.totals.debtLiquid != null ? d.totals.debtLiquid : o.reduce(function (a, s) { return a + s.liquid; }, 0);
   var debtLoans = d.totals.debtLoans != null ? d.totals.debtLoans : o.reduce(function (a, s) { return a + (s.loan || 0); }, 0);
   var breakdown = tk(debtInvested) + ' (Invested) + ' + tk(debtLiquid) + ' (Liquid)' +
-    (debtLoans > 0.004 ? ' + ' + tk(debtLoans) + ' (Lend)' : '');
+    (debtLoans > 0.004 ? ' − ' + tk(debtLoans) + ' (Loan given)' : '');
+  var netDebt = d.totals.debt;
   $('stats').innerHTML =
-    '<div class="stat hero"><span>Total debt on me · ' + o.length + ' ' + (o.length === 1 ? 'person' : 'people') + '</span><b>' + tk(d.totals.debt) + '</b><span class="breakdown">' + breakdown + '</span></div>' +
+    '<div class="stat hero"><span>' + (netDebt < -0.004 ? 'Net to receive' : 'Total debt on me') + ' · ' + o.length + ' ' + (o.length === 1 ? 'person' : 'people') + '</span><b>' + tk(Math.abs(netDebt)) + '</b><span class="breakdown">' + breakdown + '</span></div>' +
     '<div class="stat"><span>Invested</span><b>' + tk(d.totals.invested) + '</b></div>' +
     '<div class="stat"><span>Profit received</span><b>' + tk(d.totals.profit) + '</b></div>' +
     '<div class="stat"><span>My profit share</span><b>' + tk(d.totals.myProfit) + '</b></div>' +
-    '<div class="stat"><span>Lend money owed</span><b>' + tk(debtLoans) + '</b></div>';
+    '<div class="stat"><span>Loan given to receive</span><b>' + tk(debtLoans) + '</b></div>';
 
   // My card lives in the People list, first, rendered by the same template
   // as everyone else's — same size, same features. The only extra is my
@@ -831,14 +844,16 @@ function renderBiz() {
 function cat(p) {
   var x = p.direction;
   if (x === 'Received from business') return 'profit';
-  if (x === 'Received from stakeholder' || x === 'Lend money received') return 'in';
-  if (x === 'Out to stakeholder' || x === 'Out to business' || x === 'Investment withdrawn' || x === 'Lend money repaid') return 'out';
+  if (x === 'Received from stakeholder' || x === 'Lend money returned' || x === 'Lend money repaid' || x === 'Borrowed money received') return 'in';
+  if (x === 'Out to stakeholder' || x === 'Out to business' || x === 'Investment withdrawn' || x === 'Lend money given' || x === 'Lend money received' || x === 'Borrowed money repaid') return 'out';
   return 'move';
 }
 function title(p) {
   var x = p.direction;
-  if (x === 'Lend money received') return p.party + ' lent me money';
-  if (x === 'Lend money repaid') return 'Lend money repaid to ' + p.party;
+  if (x === 'Lend money given' || x === 'Lend money received') return 'I gave loan to ' + p.party;
+  if (x === 'Lend money returned' || x === 'Lend money repaid') return p.party + ' paid loan amount to me';
+  if (x === 'Borrowed money received') return 'I took loan from ' + p.party;
+  if (x === 'Borrowed money repaid') return 'Loan amount paid by me to ' + p.party;
   if (x === 'Received from stakeholder') return 'Received from ' + p.party;
   if (x === 'Received from business') return 'Profit from ' + p.party;
   if (x === 'Out to stakeholder' || x === 'Out to business') return 'Paid to ' + p.party;
@@ -941,7 +956,7 @@ function splitFor(biz, amt, alloc, cutoff) {
 }
 function owedAfter(s, amt) {
   var raw = s.savings + s.profit - s.payouts - amt;
-  return Math.max(0, s.invested - Math.max(0, -raw)) + Math.max(0, raw) + (s.loan || 0);
+  return Math.max(0, s.invested - Math.max(0, -raw)) + Math.max(0, raw) + (s.borrowed || 0) - (s.loan || 0);
 }
 
 FORMS.money = {
@@ -1039,13 +1054,13 @@ FORMS.pay = {
   hint: function () {
     var s = st(F.v.who); if (!s) return '';
     var a = num(gv('amount'));
-    var h = '<b>' + esc(s.name) + '</b> is owed ' + tk(s.total) + ' — liquid ' + tk(s.liquid) + ', invested ' + tk(s.investedLeft) +
-      ((s.loan || 0) > 0.004 ? ', lend money ' + tk(s.loan) : '') + '.';
-    if ((s.loan || 0) > 0.004) h += '<br><span class="mut">This Pay form does not repay lend money — use Repay lend money for that.</span>';
+    var h = '<b>' + esc(s.name) + '</b> ' + (s.total < -0.004 ? 'owes you ' + tk(-s.total) : 'is owed ' + tk(s.total)) +
+      ' — liquid ' + tk(s.liquid) + ', invested ' + tk(s.investedLeft) +
+      ((s.loan || 0) > 0.004 ? ', loan given to receive ' + tk(s.loan) : '') + '.';
     if (a > 0) {
-      h += '<br>After this payment: ' + tk(owedAfter(s, a)) + ' owed.';
-      if (a > s.total + 0.005) h += '<div class="warn">This is more than ' + esc(s.name) + ' is owed in total.</div>';
-      else if (a > s.liquid + s.investedLeft + 0.005) h += '<div class="warn">This goes beyond liquid + invested. The lend money would still remain owed.</div>';
+      var after = owedAfter(s, a);
+      h += '<br>After this payment: ' + (after < -0.004 ? tk(-after) + ' to receive.' : tk(after) + ' owed.');
+      if (a > s.liquid + s.investedLeft + 0.005) h += '<div class="warn">This goes beyond liquid + invested.</div>';
       else if (a > s.liquid + 0.005) h += '<div class="warn">' + tk(a - s.liquid) + ' of this goes beyond liquid, so it reduces the invested amount.</div>';
     }
     return h;
@@ -1060,32 +1075,32 @@ FORMS.pay = {
 };
 
 FORMS.loan = {
-  title: 'Lend money received',
+  title: 'I gave loan',
   init: function () { var o = others().map(function (s) { return s.name; }); if (!F.v.who || o.indexOf(F.v.who) < 0) F.v.who = o[0] || ''; },
   build: function () {
-    return field('Who lent me the money?', chips('who', opts(others().map(function (s) { return s.name; })), F.v.who)) +
+    return field('Who took loan from me?', chips('who', opts(others().map(function (s) { return s.name; })), F.v.who)) +
       field('Amount (৳)', amountInp()) + txnField() +
       more(dateNote() + field('Method', inp('method', 'list="methods" placeholder="bKash / Nagad / Bank / Cash"') + '<datalist id="methods"><option>bKash</option><option>Nagad</option><option>Rocket</option><option>Bank</option><option>Cash</option></datalist>'));
   },
   hint: function () {
-    var s = st(F.v.who); if (!s) return 'Add the lender in More first, then record the lend money here.';
+    var s = st(F.v.who); if (!s) return 'Add the person in More first, then record the loan here.';
     var a = num(gv('amount'));
-    var h = 'This is money <b>' + esc(s.name) + '</b> lent you. It is added to what you owe them, separately from invested and liquid money.';
-    h += '<br>Now owed to ' + esc(s.name) + ': ' + tk(s.total) + ' (lend money ' + tk(s.loan || 0) + ').';
-    if (a > 0) h += '<br>After this: ' + tk(s.total + a) + ' owed (lend money ' + tk((s.loan || 0) + a) + ').';
+    var h = '<b>' + esc(s.name) + '</b> will owe you this money. It reduces your net debt and is shown as loan given to receive.';
+    h += '<br>Loan given to receive from ' + esc(s.name) + ' now: ' + tk(s.loan || 0) + '.';
+    if (a > 0) h += '<br>After this: ' + tk((s.loan || 0) + a) + ' to receive.';
     return h;
   },
-  label: function () { var a = num(gv('amount')); return a > 0 ? 'Save ' + tk(a) + ' lent by ' + F.v.who : 'Save lend money'; },
-  validate: function () { if (!F.v.who) return 'Choose who lent you the money.'; if (!(num(gv('amount')) > 0)) return 'Enter an amount.'; },
+  label: function () { var a = num(gv('amount')); return a > 0 ? 'Save ' + tk(a) + ' loan given to ' + F.v.who : 'Save loan given'; },
+  validate: function () { if (!F.v.who) return 'Choose who took the loan.'; if (!(num(gv('amount')) > 0)) return 'Enter an amount.'; },
   request: function () {
     var a = num(gv('amount'));
     return ['addLoan', [token, { date: gv('date') || today(), stakeholder: F.v.who, amount: a, txn: gv('txn'), method: gv('method'), note: gv('note') }],
-      'Saved ' + tk(a) + ' lent by ' + F.v.who + '.'];
+      'Saved ' + tk(a) + ' loan given to ' + F.v.who + '.'];
   }
 };
 
 FORMS.repayLoan = {
-  title: 'Repay lend money',
+  title: 'Loan amount paid to me',
   init: function () {
     var o = others();
     if (!F.v.who || !o.some(function (s) { return s.name === F.v.who; })) {
@@ -1094,33 +1109,33 @@ FORMS.repayLoan = {
     }
   },
   build: function () {
-    return field('Repay to', chips('who', opts(others().map(function (s) { return s.name; })), F.v.who)) +
+    return field('Paid to me by', chips('who', opts(others().map(function (s) { return s.name; })), F.v.who)) +
       field('Amount (৳)', amountInp()) + qslot() + txnField() +
       more(dateNote() + field('Method', inp('method', 'list="methods" placeholder="bKash / Nagad / Bank / Cash"') + '<datalist id="methods"><option>bKash</option><option>Nagad</option><option>Rocket</option><option>Bank</option><option>Cash</option></datalist>'));
   },
-  quick: function () { var s = st(F.v.who); return s && (s.loan || 0) > 0.5 ? fillBtn('All lend money ' + tk(s.loan), s.loan) : ''; },
+  quick: function () { var s = st(F.v.who); return s && (s.loan || 0) > 0.5 ? fillBtn('All loan given ' + tk(s.loan), s.loan) : ''; },
   hint: function () {
     var s = st(F.v.who); if (!s) return '';
     var a = num(gv('amount')), owed = s.loan || 0;
-    var h = '<b>' + esc(s.name) + '</b> is owed ' + tk(owed) + ' in lend money, out of ' + tk(s.total) + ' owed in total.';
-    if (owed <= 0.004) h += '<div class="warn">No lend money is owed to ' + esc(s.name) + '.</div>';
+    var h = '<b>' + esc(s.name) + '</b> owes you ' + tk(owed) + ' in loan given.';
+    if (owed <= 0.004) h += '<div class="warn">No loan given is to receive from ' + esc(s.name) + '.</div>';
     if (a > 0) {
-      h += '<br>After this repayment: lend money ' + tk(Math.max(0, owed - a)) + ', total owed ' + tk(Math.max(0, s.total - a)) + '.';
-      if (a > owed + 0.005) h += '<div class="warn">This is more than the lend money owed to ' + esc(s.name) + '.</div>';
+      h += '<br>After this payment: ' + tk(Math.max(0, owed - a)) + ' still to receive.';
+      if (a > owed + 0.005) h += '<div class="warn">This is more than ' + esc(s.name) + ' owes you.</div>';
     }
     return h;
   },
-  label: function () { var a = num(gv('amount')); return a > 0 ? 'Repay ' + tk(a) + ' to ' + F.v.who : 'Repay lend money'; },
+  label: function () { var a = num(gv('amount')); return a > 0 ? 'Save ' + tk(a) + ' paid to me by ' + F.v.who : 'Save payment to me'; },
   validate: function () {
     var s = st(F.v.who), a = num(gv('amount'));
-    if (!F.v.who) return 'Choose who to repay.';
+    if (!F.v.who) return 'Choose who paid the loan amount to you.';
     if (!(a > 0)) return 'Enter an amount.';
-    if (!s || a > (s.loan || 0) + 0.005) return 'That is more than the lend money owed.';
+    if (!s || a > (s.loan || 0) + 0.005) return 'That is more than the loan given to receive.';
   },
   request: function () {
     var a = num(gv('amount'));
     return ['repayLoan', [token, { date: gv('date') || today(), stakeholder: F.v.who, amount: a, txn: gv('txn'), method: gv('method'), note: gv('note') }],
-      'Repaid ' + tk(a) + ' lend money to ' + F.v.who + '.'];
+      'Saved ' + tk(a) + ' paid to me by ' + F.v.who + '.'];
   }
 };
 
@@ -1254,8 +1269,10 @@ function linkedDesc(p) {
   if (d.indexOf('Deposit to ') === 0) return 'This also removes the linked deposit record.';
   if (d === 'Investment withdrawn') return 'This also removes the linked withdrawal record.';
   if (d === 'Investment returned as savings') return 'This also removes the linked return — the amount counts as invested again.';
-  if (d === 'Lend money received') return 'This also removes the linked lend-money record, so the amount owed goes down.';
-  if (d === 'Lend money repaid') return 'This also removes the linked repayment, so the lend money owed goes back up.';
+  if (d === 'Lend money given' || d === 'Lend money received') return 'This also removes the linked loan-given record, so the amount to receive goes down.';
+  if (d === 'Lend money returned' || d === 'Lend money repaid') return 'This also removes the linked payment to you, so the loan given to receive goes back up.';
+  if (d === 'Borrowed money received') return 'This also removes the linked loan-taken record, so the amount owed goes down.';
+  if (d === 'Borrowed money repaid') return 'This also removes the linked payment by you, so the loan taken owed goes back up.';
   return 'Only this proof entry is removed; no balances change.';
 }
 
@@ -1283,7 +1300,7 @@ FORMS.edit = {
     var isInv = p.direction === 'Received from stakeholder';
     var isDep = p.direction.indexOf('Deposit to ') === 0;
     var isWd = p.direction === 'Investment withdrawn' || p.direction === 'Investment returned as savings';
-    var isLoan = p.direction === 'Lend money received' || p.direction === 'Lend money repaid';
+    var isLoan = ['Lend money given','Lend money received','Lend money returned','Lend money repaid','Borrowed money received','Borrowed money repaid'].indexOf(p.direction) >= 0;
     // Proof-only records have no linked source row, so their kind is shown
     // here instead of in a field: it is the record itself.
     var isProofOnly = p.direction === 'Out to business' ||
@@ -1291,7 +1308,10 @@ FORMS.edit = {
     var kindLabel = { 'Received from business': 'Received from a business', 'Out to business': 'Paid to a business', 'Received from stakeholder': 'Received from a person' }[p.direction] || p.direction;
     var h = '';
     if (isProofOnly) h += '<p class="biz-line">Kind: <b>' + esc(kindLabel) + '</b> · proof only, changes no balances</p>';
-    if (isLoan) h += '<p class="biz-line">Kind: <b>' + esc(p.direction) + '</b> · owed to the person, not tied to a business</p>';
+    if (isLoan) {
+      var loanLabel = { 'Lend money given': 'I gave loan', 'Lend money received': 'I gave loan', 'Lend money returned': 'Loan amount paid to me', 'Lend money repaid': 'Loan amount paid to me', 'Borrowed money received': 'I took loan', 'Borrowed money repaid': 'Loan amount paid by me' }[p.direction] || p.direction;
+      h += '<p class="biz-line">Kind: <b>' + esc(loanLabel) + '</b> · loan with a person, not tied to a business</p>';
+    }
     if (!isProfit) h += field('Person', inp('party', 'value="' + esc(p.party) + '"'));
     var b = bizNames();
     h += '<div id="bizBox"' + (isLoan ? ' style="display:none"' : '') + '>' + field('Business', '<select id="f_biz"><option value="">— none —</option>' + b.map(function (x) { return '<option' + (x === p.business ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>') + '</div>';
@@ -1318,7 +1338,7 @@ FORMS.edit = {
   },
   change: function () {
     var isInv = F.v.dir === 'Received from stakeholder';
-    var isLoan = F.v.dir === 'Lend money received' || F.v.dir === 'Lend money repaid';
+    var isLoan = ['Lend money given','Lend money received','Lend money returned','Lend money repaid','Borrowed money received','Borrowed money repaid'].indexOf(F.v.dir) >= 0;
     var inv = !isLoan && (!isInv || F.v.type === 'Invested');
     var bb = $('bizBox'); if (bb) bb.style.display = inv ? '' : 'none';
     var mb = $('modBox'); if (mb) mb.classList.toggle('hidden', !inv);
@@ -1343,7 +1363,7 @@ FORMS.edit = {
     var isInv = F.v.dir === 'Received from stakeholder';
     var isDep = F.v.dir.indexOf('Deposit to ') === 0;
     var isWd = F.v.dir === 'Investment withdrawn' || F.v.dir === 'Investment returned as savings';
-    var isLoan = F.v.dir === 'Lend money received' || F.v.dir === 'Lend money repaid';
+    var isLoan = ['Lend money given','Lend money received','Lend money returned','Lend money repaid','Borrowed money received','Borrowed money repaid'].indexOf(F.v.dir) >= 0;
     var d = { date: gv('date'), amount: gv('amount'), txn: gv('txn'), method: gv('method'), note: gv('note'), party: isProfit ? gv('biz') : gv('party'), business: ((isInv && F.v.type === 'Savings') || isLoan) ? '' : gv('biz') };
     if (isInv) { d.type = F.v.type; d.modality = F.v.mod; d.termMonths = gv('term'); d.fixedProfit = gv('fprofit'); }
     if (isProfit) { d.forMonth = gv('fmonth'); d.onAmount = gv('onamt'); d.allocateTo = F.v.alloc; d.reinvest = (F.v.reinv || []).slice(); }
@@ -1374,11 +1394,11 @@ function openMenu() {
     tile('money', 'inn', 'in', 'Money received', 'Someone gave me money to invest or keep') +
     tile('profit', 'trend', 'in', 'Profit received', 'A business paid out profit') +
     tile('pay', 'out', 'out', 'I paid someone', 'Pay a person what I owe them') +
-    tile('loan', 'inn', 'in', 'Lend money received', 'Someone lent me money — I owe them') +
-    tile('repayLoan', 'out', 'out', 'Repay lend money', 'Pay back money someone lent me') +
+    tile('loan', 'out', 'out', 'I gave loan', 'Someone took loan from me — they owe me') +
     tile('withdraw', 'undo', 'out', 'Return investment', 'Give invested money back — or keep it as savings') +
     tile('reinvest', 'trend', 'move', 'Re-invest profit', 'Turn profit already received into investment') +
     '<details class="more"><summary>More actions</summary>' +
+    tile('repayLoan', 'inn', 'in', 'Loan amount paid to me', 'Someone paid back a loan I gave') +
     tile('convert', 'swap', 'move', 'Savings → investment', 'Move someone\'s savings into a business') +
     tile('deposit', 'swap', 'move', 'Deposit to a pot', 'Fixed amount per person into a named pot') +
     tile('other', 'list', 'move', 'Other record (proof only)', 'Log a payment that changes no balances') + '</details>';
@@ -1524,8 +1544,15 @@ var ACT = {
     run('addBusiness', [token, { name: n, owner: $('bOwner').value.trim(), startDate: $('bStart').value }], function (r, out) { $('bName').value = ''; $('bOwner').value = ''; $('bStart').value = ''; afterWrite(out, 'Business added.'); }, function (m) { toast(m, true); });
   },
   addStake: function () {
+    if (busy) return;
     var n = $('sName').value.trim(); if (!n) { toast('Enter a name.', true); return; }
-    run('addStakeholder', [token, { name: n, relation: $('sRel').value.trim() }], function (r, out) { $('sName').value = ''; $('sRel').value = ''; afterWrite(out, 'Person added.'); }, function (m) { toast(m, true); });
+    if (DATA && DATA.stakeholders.some(function (s) { return String(s.name || '').trim().toLowerCase() === n.toLowerCase(); })) {
+      toast(n + ' is already in People. Duplicate person not added.', true); return;
+    }
+    busy = true;
+    run('addStakeholder', [token, { name: n, relation: $('sRel').value.trim() }],
+      function (r, out) { busy = false; $('sName').value = ''; $('sRel').value = ''; afterWrite(out, 'Person added.'); },
+      function (m) { busy = false; toast(m, true); });
   },
   addUser: function () {
     run('addUser', [token, $('uEmail').value.trim(), $('uPw').value, 'Moderator'], function (r, out) { $('uEmail').value = ''; $('uPw').value = ''; afterWrite(out, 'Moderator added.'); }, function (m) { toast(m, true); });
